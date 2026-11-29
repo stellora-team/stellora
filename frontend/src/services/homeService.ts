@@ -39,6 +39,7 @@ export interface CreateTaskDetails {
   goalId?: string | null;
   deadline: string;
 }
+
 export interface DashboardHabit {
   id: string;
   title: string;
@@ -136,42 +137,143 @@ export interface CalendarResponse {
   datedActivities: Record<string, CalendarActivity[]>;
 }
 
-export type GoalStatus = 'Created' | 'Active' | 'Progress Updated' | 'Completed';
+export type GoalStatus = 'Created' | 'Active' | 'ProgressUpdated' | 'Completed';
 
 export interface ApiGoal {
   id: string;
-  userId: string;
-  categoryId: string;
+  categoryId: number;
   title: string;
   description: string | null;
-  deadline: string;
+  deadlineUtc: string;
   status: GoalStatus;
   progress: number;
-  completedAt: string | null;
+  completedAtUtc: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export interface GoalPageResponse {
+  items: ApiGoal[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+export interface GetGoalsParams {
+  page?: number;
+  pageSize?: number;
+  status?: GoalStatus;
+  categoryId?: number | string;
 }
 
 export interface CreateGoalDetails {
   title: string;
-  description?: string;
-  categoryId: string;
-  deadline: string;
+  description?: string | null;
+  categoryId: number | string;
+  deadlineUtc: string;
 }
 
+export interface UpdateGoalDetails {
+  title: string;
+  description?: string | null;
+  categoryId: number | string;
+  deadlineUtc: string;
+  status?: GoalStatus;
+  progress?: number;
+}
+
+export async function fetchGoals(
+  params: GetGoalsParams = {},
+): Promise<GoalPageResponse> {
+  const searchParams = new URLSearchParams();
+
+  if (params.page !== undefined) {
+    searchParams.set('page', String(params.page));
+  }
+  if (params.pageSize !== undefined) {
+    searchParams.set('pageSize', String(params.pageSize));
+  }
+  if (params.status !== undefined) {
+    searchParams.set('status', params.status);
+  }
+  if (params.categoryId !== undefined) {
+    searchParams.set('categoryId', String(params.categoryId));
+  }
+
+  const query = searchParams.toString();
+  const path = query ? `/api/goals?${query}` : '/api/goals';
+
+  return authenticatedRequest<GoalPageResponse>(path);
+}
+
+export async function fetchGoalById(id: string): Promise<ApiGoal> {
+  return authenticatedRequest<ApiGoal>(`/api/goals/${encodeURIComponent(id)}`);
+}
+
+export async function createGoal(details: CreateGoalDetails): Promise<ApiGoal> {
+  return authenticatedRequest<ApiGoal>('/api/goals', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: details.title,
+      description: details.description ?? null,
+      categoryId: Number(details.categoryId),
+      deadlineUtc: details.deadlineUtc,
+    }),
+  });
+}
+
+export async function updateGoal(
+  id: string,
+  details: UpdateGoalDetails,
+): Promise<ApiGoal> {
+  return authenticatedRequest<ApiGoal>(`/api/goals/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      title: details.title,
+      description: details.description ?? null,
+      categoryId: Number(details.categoryId),
+      deadlineUtc: details.deadlineUtc,
+      ...(details.status !== undefined ? { status: details.status } : {}),
+      ...(details.progress !== undefined ? { progress: details.progress } : {}),
+    }),
+  });
+}
+
+export async function deleteGoal(id: string): Promise<void> {
+  await authenticatedRequest<void>(`/api/goals/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+// --- Personal Cosmos & Constellations (US-20 / S3-T118) ---
+
+export interface StarCoordinate {
+  x: number;
+  y: number;
+}
+
+export type StarLine = [number, number];
+
+export type ConstellationStatus = 'Locked' | 'Unlocked' | 'Completed';
+
 export interface Constellation {
-  id: string;
-  categoryId: string;
+  id: number;
+  categoryId: number;
+  code: string;
   name: string;
+  sortOrder: number;
   starCount: number;
   starCoordinates: string;
+  starLines: string;
 }
 
 export interface CosmosConstellation {
   id: string;
   cosmosId: string;
-  constellationId: string;
+  constellationId: number;
   progressValue: number;
   visualState: string;
-  status: string;
+  status: ConstellationStatus;
 }
 
 export interface PersonalCosmos {
@@ -179,5 +281,43 @@ export interface PersonalCosmos {
   userId: string;
   constellations: CosmosConstellation[];
   progressData: string;
-  updatedAt: string;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export function parseStarCoordinates(rawJson: string): StarCoordinate[] {
+  try {
+    const parsed: unknown = JSON.parse(rawJson);
+    return Array.isArray(parsed) ? (parsed as StarCoordinate[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function parseStarLines(rawJson: string): StarLine[] {
+  try {
+    const parsed: unknown = JSON.parse(rawJson);
+    return Array.isArray(parsed) ? (parsed as StarLine[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+// --- Points Ledger (US-21 / S3-T125) ---
+
+export type PointEventType =
+  | 'TaskCompleted'
+  | 'GoalCompleted'
+  | 'HabitCompleted'
+  | 'MoodRecorded';
+
+export interface ApiPointAccrual {
+  id: string;
+  userId: string;
+  categoryId: number | null;
+  eventType: PointEventType;
+  referenceId: string;
+  points: number;
+  description: string | null;
+  createdAtUtc: string;
 }
