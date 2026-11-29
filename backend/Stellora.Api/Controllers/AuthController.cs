@@ -55,6 +55,9 @@ public sealed class AuthController : ControllerBase
             user,
             request.Password);
 
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+
         _dbContext.Users.Add(user);
 
         try
@@ -71,6 +74,40 @@ public sealed class AuthController : ControllerBase
             // Інший запит міг створити користувача після нашої перевірки.
             return EmailAlreadyRegistered();
         }
+
+        var cosmos = new PersonalCosmos
+        {
+            UserId = user.Id
+        };
+
+        _dbContext.PersonalCosmos.Add(cosmos);
+
+        var templates = await _dbContext.Constellations
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        var firstConstellationIdsByCategory = templates
+            .GroupBy(template => template.CategoryId)
+            .Select(group => group
+                .OrderBy(template => template.SortOrder)
+                .ThenBy(template => template.Id)
+                .First()
+                .Id)
+            .ToHashSet();
+
+        var userConstellations = templates.Select(template => new CosmosConstellation
+        {
+            CosmosId = cosmos.Id,
+            ConstellationId = template.Id,
+            Status = firstConstellationIdsByCategory.Contains(template.Id)
+                ? ConstellationStatus.Unlocked
+                : ConstellationStatus.Locked
+        });
+
+        _dbContext.CosmosConstellations.AddRange(userConstellations);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         var response = new RegisterResponse(
             user.Id,
