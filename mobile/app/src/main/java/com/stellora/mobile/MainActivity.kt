@@ -14,9 +14,15 @@ import com.stellora.mobile.ui.screens.RegisterScreen
 import com.stellora.mobile.ui.screens.ProfileScreen
 import com.stellora.mobile.ui.screens.RegisterSuccessScreen
 import com.stellora.mobile.ui.screens.SimpleSectionScreen
+import com.stellora.mobile.ui.screens.PlannerScreen
 import com.stellora.mobile.ui.theme.StelloraMobileTheme
 import com.stellora.mobile.viewmodel.MainViewModel
 import com.stellora.mobile.viewmodel.ProfileViewModel
+import com.stellora.mobile.viewmodel.PlannerViewModel
+import com.stellora.mobile.ui.screens.NotesScreen
+import com.stellora.mobile.viewmodel.NoteViewModel
+import com.stellora.mobile.ui.screens.StatsScreen
+import com.stellora.mobile.viewmodel.StatViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,6 +32,7 @@ class MainActivity : ComponentActivity() {
             StelloraMobileTheme {
                 val mainViewModel: MainViewModel = viewModel()
                 val profileViewModel: ProfileViewModel = viewModel()
+                val statViewModel: StatViewModel = viewModel()
 
                 val tokenManager = remember { TokenManager(this) }
 
@@ -164,19 +171,78 @@ class MainActivity : ComponentActivity() {
                         SimpleSectionScreen(title = "Розділ: Нова звичка", onBackClick = { currentScreen = "main" })
                     }
                     "planner_screen" -> {
-                        SimpleSectionScreen(title = "Розділ: Планувальник", onBackClick = { currentScreen = "main" })
+                        val plannerViewModel: PlannerViewModel = viewModel()
+                        PlannerScreen(
+                            viewModel = plannerViewModel,
+                            onProfileClick = {
+                                currentScreen = "profile"
+                            },
+                            onHomeClick = {
+                                currentScreen = "main"
+                            },
+                            onJournalClick = {
+                                currentScreen = "journal_screen"
+                            },
+                            onCheckClick = {
+                                currentScreen = "check_screen"
+                            },
+                            onSpaceClick = {
+                                currentScreen = "space_screen"
+                            },
+                            onGoalClick = {
+                                currentScreen = "goal_screen"
+                            },
+                            onStatsClick = {
+                                currentScreen = "stats_screen"
+                            }
+                        )
                     }
                     "space_screen" -> {
                         SimpleSectionScreen(title = "Розділ: Мій космос", onBackClick = { currentScreen = "main" })
                     }
                     "journal_screen" -> {
-                        SimpleSectionScreen(title = "Розділ: Щоденник", onBackClick = { currentScreen = "main" })
+                        val noteViewModel: NoteViewModel = viewModel()
+                        NotesScreen(
+                            viewModel = noteViewModel,
+                            onHomeClick = {
+                                currentScreen = "main"
+                            },
+                            onPlannerClick = {
+                                currentScreen = "planner_screen"
+                            },
+                            onCheckClick = {
+                                currentScreen = "check_screen"
+                            },
+                            onStatsClick = {
+                                currentScreen = "stats_screen"
+                            },
+                            onProfileClick = {
+                                currentScreen = "profile"
+                            }
+                        )
                     }
                     "check_screen" -> {
                         SimpleSectionScreen(title = "Розділ: Задачі та звички", onBackClick = { currentScreen = "main" })
                     }
                     "stats_screen" -> {
-                        SimpleSectionScreen(title = "Розділ: Статистика", onBackClick = { currentScreen = "main" })
+                        StatsScreen(
+                            viewModel = statViewModel,
+                            onHomeClick = {
+                                currentScreen = "main"
+                            },
+                            onJournalClick = {
+                                currentScreen = "journal_screen"
+                            },
+                            onCheckClick = {
+                                currentScreen = "check_screen"
+                            },
+                            onSpaceClick = {
+                                currentScreen = "space_screen"
+                            },
+                            onProfileClick = {
+                                currentScreen = "profile"
+                            }
+                        )
                     }
                 }
             }
