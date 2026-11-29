@@ -100,6 +100,281 @@ namespace Stellora.Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Stellora.Api.Models.Constellation", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StarCoordinates")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("StarCount")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ux_constellations_code");
+
+                    b.ToTable("constellations", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CategoryId = 1,
+                            Code = "health-1",
+                            Name = "Фенікс Життя",
+                            SortOrder = 1,
+                            StarCoordinates = "[]",
+                            StarCount = 5
+                        },
+                        new
+                        {
+                            Id = 2,
+                            CategoryId = 1,
+                            Code = "health-2",
+                            Name = "Джерело Сили",
+                            SortOrder = 2,
+                            StarCoordinates = "[]",
+                            StarCount = 7
+                        },
+                        new
+                        {
+                            Id = 3,
+                            CategoryId = 2,
+                            Code = "learning-1",
+                            Name = "Компас Знань",
+                            SortOrder = 1,
+                            StarCoordinates = "[]",
+                            StarCount = 5
+                        },
+                        new
+                        {
+                            Id = 4,
+                            CategoryId = 2,
+                            Code = "learning-2",
+                            Name = "Сузір'я Мудрості",
+                            SortOrder = 2,
+                            StarCoordinates = "[]",
+                            StarCount = 8
+                        },
+                        new
+                        {
+                            Id = 5,
+                            CategoryId = 3,
+                            Code = "work-1",
+                            Name = "Полярна Зірка",
+                            SortOrder = 1,
+                            StarCoordinates = "[]",
+                            StarCount = 5
+                        },
+                        new
+                        {
+                            Id = 6,
+                            CategoryId = 3,
+                            Code = "work-2",
+                            Name = "Корона Майстра",
+                            SortOrder = 2,
+                            StarCoordinates = "[]",
+                            StarCount = 7
+                        },
+                        new
+                        {
+                            Id = 7,
+                            CategoryId = 4,
+                            Code = "finance-1",
+                            Name = "Золотий Стрілець",
+                            SortOrder = 1,
+                            StarCoordinates = "[]",
+                            StarCount = 5
+                        },
+                        new
+                        {
+                            Id = 8,
+                            CategoryId = 4,
+                            Code = "finance-2",
+                            Name = "Терези Достатку",
+                            SortOrder = 2,
+                            StarCoordinates = "[]",
+                            StarCount = 6
+                        },
+                        new
+                        {
+                            Id = 9,
+                            CategoryId = 5,
+                            Code = "relationships-1",
+                            Name = "Сузір'я Близнюків",
+                            SortOrder = 1,
+                            StarCoordinates = "[]",
+                            StarCount = 5
+                        },
+                        new
+                        {
+                            Id = 10,
+                            CategoryId = 5,
+                            Code = "relationships-2",
+                            Name = "Міст Гармонії",
+                            SortOrder = 2,
+                            StarCoordinates = "[]",
+                            StarCount = 6
+                        },
+                        new
+                        {
+                            Id = 11,
+                            CategoryId = 6,
+                            Code = "self-dev-1",
+                            Name = "Внутрішній Оріон",
+                            SortOrder = 1,
+                            StarCoordinates = "[]",
+                            StarCount = 5
+                        },
+                        new
+                        {
+                            Id = 12,
+                            CategoryId = 6,
+                            Code = "self-dev-2",
+                            Name = "Сходження Ліри",
+                            SortOrder = 2,
+                            StarCoordinates = "[]",
+                            StarCount = 8
+                        },
+                        new
+                        {
+                            Id = 13,
+                            CategoryId = 7,
+                            Code = "leisure-1",
+                            Name = "Тиха Гавань",
+                            SortOrder = 1,
+                            StarCoordinates = "[]",
+                            StarCount = 5
+                        },
+                        new
+                        {
+                            Id = 14,
+                            CategoryId = 7,
+                            Code = "leisure-2",
+                            Name = "Зоряний Вітрильник",
+                            SortOrder = 2,
+                            StarCoordinates = "[]",
+                            StarCount = 6
+                        });
+                });
+
+            modelBuilder.Entity("Stellora.Api.Models.CosmosConstellation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ConstellationId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("CosmosId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ProgressValue")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("VisualState")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("{}");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConstellationId");
+
+                    b.HasIndex("CosmosId", "ConstellationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_cosmos_constellations_cosmos_template");
+
+                    b.ToTable("cosmos_constellations", (string)null);
+                });
+
+            modelBuilder.Entity("Stellora.Api.Models.Goal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("DeadlineUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("Progress")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("UserId", "DeadlineUtc");
+
+                    b.ToTable("goals", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_goals_progress", "\"Progress\" BETWEEN 0 AND 100");
+                        });
+                });
+
             modelBuilder.Entity("Stellora.Api.Models.Habit", b =>
                 {
                     b.Property<Guid>("Id")
@@ -233,6 +508,96 @@ namespace Stellora.Api.Migrations
                     b.ToTable("notes", (string)null);
                 });
 
+            modelBuilder.Entity("Stellora.Api.Models.PersonalCosmos", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProgressData")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("{}");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_personal_cosmos_user_id");
+
+                    b.ToTable("personal_cosmos", (string)null);
+                });
+
+            modelBuilder.Entity("Stellora.Api.Models.TaskItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CategoryId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeadlineUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid?>("GoalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Progress")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("GoalId");
+
+                    b.HasIndex("UserId", "DeadlineUtc");
+
+                    b.ToTable("tasks", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_tasks_progress", "\"Progress\" BETWEEN 0 AND 100");
+                        });
+                });
+
             modelBuilder.Entity("Stellora.Api.Models.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -302,6 +667,45 @@ namespace Stellora.Api.Migrations
                     b.ToTable("user_sessions", (string)null);
                 });
 
+            modelBuilder.Entity("Stellora.Api.Models.Constellation", b =>
+                {
+                    b.HasOne("Stellora.Api.Models.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Stellora.Api.Models.CosmosConstellation", b =>
+                {
+                    b.HasOne("Stellora.Api.Models.Constellation", null)
+                        .WithMany()
+                        .HasForeignKey("ConstellationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Stellora.Api.Models.PersonalCosmos", null)
+                        .WithMany()
+                        .HasForeignKey("CosmosId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Stellora.Api.Models.Goal", b =>
+                {
+                    b.HasOne("Stellora.Api.Models.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Stellora.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Stellora.Api.Models.Habit", b =>
                 {
                     b.HasOne("Stellora.Api.Models.Category", null)
@@ -337,6 +741,35 @@ namespace Stellora.Api.Migrations
 
             modelBuilder.Entity("Stellora.Api.Models.Note", b =>
                 {
+                    b.HasOne("Stellora.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Stellora.Api.Models.PersonalCosmos", b =>
+                {
+                    b.HasOne("Stellora.Api.Models.User", null)
+                        .WithOne()
+                        .HasForeignKey("Stellora.Api.Models.PersonalCosmos", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Stellora.Api.Models.TaskItem", b =>
+                {
+                    b.HasOne("Stellora.Api.Models.Category", null)
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Stellora.Api.Models.Goal", null)
+                        .WithMany()
+                        .HasForeignKey("GoalId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Stellora.Api.Models.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")

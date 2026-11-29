@@ -18,6 +18,11 @@ public sealed class AppDbContext : DbContext
         => Set<HabitCompletion>();
     public DbSet<MoodEntry> MoodEntries => Set<MoodEntry>();
     public DbSet<Note> Notes => Set<Note>();
+    public DbSet<Goal> Goals => Set<Goal>();
+    public DbSet<TaskItem> Tasks => Set<TaskItem>();
+    public DbSet<Constellation> Constellations => Set<Constellation>();
+    public DbSet<PersonalCosmos> PersonalCosmos => Set<PersonalCosmos>();
+    public DbSet<CosmosConstellation> CosmosConstellations => Set<CosmosConstellation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -280,5 +285,223 @@ public sealed class AppDbContext : DbContext
             x.CreatedAtUtc,
             x.Id
         });
+
+        var goal = modelBuilder.Entity<Goal>();
+
+        goal.ToTable("goals", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_goals_progress",
+                "\"Progress\" BETWEEN 0 AND 100");
+        });
+
+        goal.HasKey(x => x.Id);
+
+        goal.Property(x => x.Title)
+            .HasMaxLength(150)
+            .IsRequired();
+
+        goal.Property(x => x.Description)
+            .HasMaxLength(2000);
+
+        goal.Property(x => x.DeadlineUtc)
+            .IsRequired();
+
+        goal.Property(x => x.Status)
+            .HasConversion<string>()
+            .HasMaxLength(32)
+            .IsRequired();
+
+        goal.Property(x => x.Progress)
+            .HasDefaultValue(0)
+            .IsRequired();
+
+        goal.Property(x => x.CompletedAtUtc)
+            .IsRequired(false);
+
+        goal.Property(x => x.CreatedAtUtc)
+            .IsRequired();
+
+        goal.Property(x => x.UpdatedAtUtc)
+            .IsRequired(false);
+
+        goal.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        goal.HasOne<Category>()
+            .WithMany()
+            .HasForeignKey(x => x.CategoryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        goal.HasIndex(x => new { x.UserId, x.DeadlineUtc });
+
+        var task = modelBuilder.Entity<TaskItem>();
+
+        task.ToTable("tasks", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_tasks_progress",
+                "\"Progress\" BETWEEN 0 AND 100");
+        });
+
+        task.HasKey(x => x.Id);
+
+        task.Property(x => x.Title)
+            .HasMaxLength(150)
+            .IsRequired();
+
+        task.Property(x => x.Description)
+            .HasMaxLength(2000);
+
+        task.Property(x => x.DeadlineUtc)
+            .IsRequired(false);
+
+        task.Property(x => x.Status)
+            .HasConversion<string>()
+            .HasMaxLength(32)
+            .IsRequired();
+
+        task.Property(x => x.Progress)
+            .HasDefaultValue(0)
+            .IsRequired();
+
+        task.Property(x => x.CompletedAtUtc)
+            .IsRequired(false);
+
+        task.Property(x => x.CreatedAtUtc)
+            .IsRequired();
+
+        task.Property(x => x.UpdatedAtUtc)
+            .IsRequired(false);
+
+        task.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        task.HasOne<Category>()
+            .WithMany()
+            .HasForeignKey(x => x.CategoryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        task.HasOne<Goal>()
+            .WithMany()
+            .HasForeignKey(x => x.GoalId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        task.HasIndex(x => new { x.UserId, x.DeadlineUtc });
+        task.HasIndex(x => x.GoalId);
+
+        var constellation = modelBuilder.Entity<Constellation>();
+
+        constellation.ToTable("constellations");
+
+        constellation.HasKey(x => x.Id);
+
+        constellation.Property(x => x.Id)
+            .ValueGeneratedNever();
+
+        constellation.Property(x => x.Code)
+            .HasMaxLength(50)
+            .IsRequired();
+
+        constellation.HasIndex(x => x.Code)
+            .IsUnique()
+            .HasDatabaseName("ux_constellations_code");
+
+        constellation.Property(x => x.Name)
+            .HasMaxLength(100)
+            .IsRequired();
+
+        constellation.Property(x => x.SortOrder)
+            .IsRequired();
+
+        constellation.Property(x => x.StarCount)
+            .IsRequired();
+
+        constellation.Property(x => x.StarCoordinates)
+            .IsRequired();
+
+        constellation.HasOne<Category>()
+            .WithMany()
+            .HasForeignKey(x => x.CategoryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        constellation.HasData(
+            new Constellation { Id = 1, CategoryId = 1, Code = "health-1", Name = "Фенікс Життя", SortOrder = 1, StarCount = 5, StarCoordinates = "[]" },
+            new Constellation { Id = 2, CategoryId = 1, Code = "health-2", Name = "Джерело Сили", SortOrder = 2, StarCount = 7, StarCoordinates = "[]" },
+            new Constellation { Id = 3, CategoryId = 2, Code = "learning-1", Name = "Компас Знань", SortOrder = 1, StarCount = 5, StarCoordinates = "[]" },
+            new Constellation { Id = 4, CategoryId = 2, Code = "learning-2", Name = "Сузір'я Мудрості", SortOrder = 2, StarCount = 8, StarCoordinates = "[]" },
+            new Constellation { Id = 5, CategoryId = 3, Code = "work-1", Name = "Полярна Зірка", SortOrder = 1, StarCount = 5, StarCoordinates = "[]" },
+            new Constellation { Id = 6, CategoryId = 3, Code = "work-2", Name = "Корона Майстра", SortOrder = 2, StarCount = 7, StarCoordinates = "[]" },
+            new Constellation { Id = 7, CategoryId = 4, Code = "finance-1", Name = "Золотий Стрілець", SortOrder = 1, StarCount = 5, StarCoordinates = "[]" },
+            new Constellation { Id = 8, CategoryId = 4, Code = "finance-2", Name = "Терези Достатку", SortOrder = 2, StarCount = 6, StarCoordinates = "[]" },
+            new Constellation { Id = 9, CategoryId = 5, Code = "relationships-1", Name = "Сузір'я Близнюків", SortOrder = 1, StarCount = 5, StarCoordinates = "[]" },
+            new Constellation { Id = 10, CategoryId = 5, Code = "relationships-2", Name = "Міст Гармонії", SortOrder = 2, StarCount = 6, StarCoordinates = "[]" },
+            new Constellation { Id = 11, CategoryId = 6, Code = "self-dev-1", Name = "Внутрішній Оріон", SortOrder = 1, StarCount = 5, StarCoordinates = "[]" },
+            new Constellation { Id = 12, CategoryId = 6, Code = "self-dev-2", Name = "Сходження Ліри", SortOrder = 2, StarCount = 8, StarCoordinates = "[]" },
+            new Constellation { Id = 13, CategoryId = 7, Code = "leisure-1", Name = "Тиха Гавань", SortOrder = 1, StarCount = 5, StarCoordinates = "[]" },
+            new Constellation { Id = 14, CategoryId = 7, Code = "leisure-2", Name = "Зоряний Вітрильник", SortOrder = 2, StarCount = 6, StarCoordinates = "[]" }
+        );
+
+        var cosmos = modelBuilder.Entity<PersonalCosmos>();
+
+        cosmos.ToTable("personal_cosmos");
+
+        cosmos.HasKey(x => x.Id);
+
+        cosmos.Property(x => x.ProgressData)
+            .HasDefaultValue("{}")
+            .IsRequired();
+
+        cosmos.Property(x => x.CreatedAtUtc)
+            .IsRequired();
+
+        cosmos.Property(x => x.UpdatedAtUtc)
+            .IsRequired(false);
+
+        cosmos.HasOne<User>()
+            .WithOne()
+            .HasForeignKey<PersonalCosmos>(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        cosmos.HasIndex(x => x.UserId)
+            .IsUnique()
+            .HasDatabaseName("ux_personal_cosmos_user_id");
+
+        var cosmosConstellation = modelBuilder.Entity<CosmosConstellation>();
+
+        cosmosConstellation.ToTable("cosmos_constellations");
+
+        cosmosConstellation.HasKey(x => x.Id);
+
+        cosmosConstellation.Property(x => x.ProgressValue)
+            .HasDefaultValue(0)
+            .IsRequired();
+
+        cosmosConstellation.Property(x => x.VisualState)
+            .HasDefaultValue("{}")
+            .IsRequired();
+
+        cosmosConstellation.Property(x => x.Status)
+            .HasConversion<string>()
+            .HasMaxLength(32)
+            .IsRequired();
+
+        cosmosConstellation.HasOne<PersonalCosmos>()
+            .WithMany()
+            .HasForeignKey(x => x.CosmosId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        cosmosConstellation.HasOne<Constellation>()
+            .WithMany()
+            .HasForeignKey(x => x.ConstellationId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        cosmosConstellation.HasIndex(x => new { x.CosmosId, x.ConstellationId })
+            .IsUnique()
+            .HasDatabaseName("ux_cosmos_constellations_cosmos_template");
     }
 }
