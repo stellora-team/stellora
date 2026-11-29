@@ -17,6 +17,28 @@ export interface ApiHabit {
   scheduledDays: number[];
 }
 
+export type TaskStatus = 'Created' | 'Active' | 'Scheduled' | 'Completed';
+
+export interface ApiTask {
+  id: string;
+  userId: string;
+  goalId: string | null;
+  categoryId: string;
+  title: string;
+  description: string | null;
+  deadline: string;
+  status: TaskStatus;
+  progress: number;
+  completedAt: string | null;
+}
+
+export interface CreateTaskDetails {
+  title: string;
+  description?: string;
+  categoryId: string;
+  goalId?: string | null;
+  deadline: string;
+}
 export interface DashboardHabit {
   id: string;
   title: string;
@@ -113,6 +135,9 @@ export interface CalendarResponse {
   };
   datedActivities: Record<string, CalendarActivity[]>;
 }
+
+export type GoalStatus = 'Created' | 'Active' | 'Progress Updated' | 'Completed';
+
 export interface ApiGoal {
   id: string;
   userId: string;
@@ -120,8 +145,9 @@ export interface ApiGoal {
   title: string;
   description: string | null;
   deadline: string;
-  status: string;
+  status: GoalStatus;
   progress: number;
+  completedAt: string | null;
 }
 
 export interface CreateGoalDetails {
