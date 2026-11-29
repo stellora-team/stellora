@@ -23,7 +23,7 @@ public sealed class AppDbContext : DbContext
     public DbSet<Constellation> Constellations => Set<Constellation>();
     public DbSet<PersonalCosmos> PersonalCosmos => Set<PersonalCosmos>();
     public DbSet<CosmosConstellation> CosmosConstellations => Set<CosmosConstellation>();
-
+    public DbSet<PointAccrual> PointAccruals => Set<PointAccrual>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -394,7 +394,7 @@ public sealed class AppDbContext : DbContext
         task.HasIndex(x => new { x.UserId, x.DeadlineUtc });
         task.HasIndex(x => x.GoalId);
 
-        var constellation = modelBuilder.Entity<Constellation>();
+       var constellation = modelBuilder.Entity<Constellation>();
 
         constellation.ToTable("constellations");
 
@@ -424,26 +424,169 @@ public sealed class AppDbContext : DbContext
         constellation.Property(x => x.StarCoordinates)
             .IsRequired();
 
+        constellation.Property(x => x.StarLines)
+            .IsRequired();
+
         constellation.HasOne<Category>()
             .WithMany()
             .HasForeignKey(x => x.CategoryId)
             .OnDelete(DeleteBehavior.Restrict);
 
         constellation.HasData(
-            new Constellation { Id = 1, CategoryId = 1, Code = "health-1", Name = "Фенікс Життя", SortOrder = 1, StarCount = 5, StarCoordinates = "[]" },
-            new Constellation { Id = 2, CategoryId = 1, Code = "health-2", Name = "Джерело Сили", SortOrder = 2, StarCount = 7, StarCoordinates = "[]" },
-            new Constellation { Id = 3, CategoryId = 2, Code = "learning-1", Name = "Компас Знань", SortOrder = 1, StarCount = 5, StarCoordinates = "[]" },
-            new Constellation { Id = 4, CategoryId = 2, Code = "learning-2", Name = "Сузір'я Мудрості", SortOrder = 2, StarCount = 8, StarCoordinates = "[]" },
-            new Constellation { Id = 5, CategoryId = 3, Code = "work-1", Name = "Полярна Зірка", SortOrder = 1, StarCount = 5, StarCoordinates = "[]" },
-            new Constellation { Id = 6, CategoryId = 3, Code = "work-2", Name = "Корона Майстра", SortOrder = 2, StarCount = 7, StarCoordinates = "[]" },
-            new Constellation { Id = 7, CategoryId = 4, Code = "finance-1", Name = "Золотий Стрілець", SortOrder = 1, StarCount = 5, StarCoordinates = "[]" },
-            new Constellation { Id = 8, CategoryId = 4, Code = "finance-2", Name = "Терези Достатку", SortOrder = 2, StarCount = 6, StarCoordinates = "[]" },
-            new Constellation { Id = 9, CategoryId = 5, Code = "relationships-1", Name = "Сузір'я Близнюків", SortOrder = 1, StarCount = 5, StarCoordinates = "[]" },
-            new Constellation { Id = 10, CategoryId = 5, Code = "relationships-2", Name = "Міст Гармонії", SortOrder = 2, StarCount = 6, StarCoordinates = "[]" },
-            new Constellation { Id = 11, CategoryId = 6, Code = "self-dev-1", Name = "Внутрішній Оріон", SortOrder = 1, StarCount = 5, StarCoordinates = "[]" },
-            new Constellation { Id = 12, CategoryId = 6, Code = "self-dev-2", Name = "Сходження Ліри", SortOrder = 2, StarCount = 8, StarCoordinates = "[]" },
-            new Constellation { Id = 13, CategoryId = 7, Code = "leisure-1", Name = "Тиха Гавань", SortOrder = 1, StarCount = 5, StarCoordinates = "[]" },
-            new Constellation { Id = 14, CategoryId = 7, Code = "leisure-2", Name = "Зоряний Вітрильник", SortOrder = 2, StarCount = 6, StarCoordinates = "[]" }
+            new Constellation
+            {
+                Id = 1,
+                CategoryId = 1,
+                Code = "health-1",
+                Name = "Фенікс Життя",
+                SortOrder = 1,
+                StarCount = 5,
+                StarCoordinates = "[{\"x\":0.20,\"y\":0.70},{\"x\":0.38,\"y\":0.48},{\"x\":0.52,\"y\":0.25},{\"x\":0.68,\"y\":0.48},{\"x\":0.82,\"y\":0.72}]",
+                StarLines = "[[0,1],[1,2],[2,3],[3,4],[1,3]]"
+            },
+            new Constellation
+            {
+                Id = 2,
+                CategoryId = 1,
+                Code = "health-2",
+                Name = "Джерело Сили",
+                SortOrder = 2,
+                StarCount = 6,
+                StarCoordinates = "[{\"x\":0.25,\"y\":0.30},{\"x\":0.50,\"y\":0.18},{\"x\":0.75,\"y\":0.30},{\"x\":0.75,\"y\":0.65},{\"x\":0.50,\"y\":0.82},{\"x\":0.25,\"y\":0.65}]",
+                StarLines = "[[0,1],[1,2],[2,3],[3,4],[4,5],[5,0],[1,4]]"
+            },
+            new Constellation
+            {
+                Id = 3,
+                CategoryId = 2,
+                Code = "learning-1",
+                Name = "Компас Знань",
+                SortOrder = 1,
+                StarCount = 5,
+                StarCoordinates = "[{\"x\":0.50,\"y\":0.15},{\"x\":0.78,\"y\":0.50},{\"x\":0.50,\"y\":0.85},{\"x\":0.22,\"y\":0.50},{\"x\":0.50,\"y\":0.50}]",
+                StarLines = "[[0,1],[1,2],[2,3],[3,0],[0,4],[2,4]]"
+            },
+            new Constellation
+            {
+                Id = 4,
+                CategoryId = 2,
+                Code = "learning-2",
+                Name = "Сузір'я Мудрості",
+                SortOrder = 2,
+                StarCount = 7,
+                StarCoordinates = "[{\"x\":0.15,\"y\":0.60},{\"x\":0.30,\"y\":0.35},{\"x\":0.48,\"y\":0.25},{\"x\":0.65,\"y\":0.40},{\"x\":0.82,\"y\":0.28},{\"x\":0.72,\"y\":0.68},{\"x\":0.42,\"y\":0.72}]",
+                StarLines = "[[0,1],[1,2],[2,3],[3,4],[3,5],[5,6],[6,1]]"
+            },
+            new Constellation
+            {
+                Id = 5,
+                CategoryId = 3,
+                Code = "work-1",
+                Name = "Полярна Зірка",
+                SortOrder = 1,
+                StarCount = 5,
+                StarCoordinates = "[{\"x\":0.50,\"y\":0.18},{\"x\":0.35,\"y\":0.45},{\"x\":0.65,\"y\":0.45},{\"x\":0.28,\"y\":0.78},{\"x\":0.72,\"y\":0.78}]",
+                StarLines = "[[0,1],[0,2],[1,2],[1,3],[2,4]]"
+            },
+            new Constellation
+            {
+                Id = 6,
+                CategoryId = 3,
+                Code = "work-2",
+                Name = "Корона Майстра",
+                SortOrder = 2,
+                StarCount = 6,
+                StarCoordinates = "[{\"x\":0.18,\"y\":0.35},{\"x\":0.34,\"y\":0.55},{\"x\":0.50,\"y\":0.25},{\"x\":0.66,\"y\":0.55},{\"x\":0.82,\"y\":0.35},{\"x\":0.50,\"y\":0.78}]",
+                StarLines = "[[0,1],[1,2],[2,3],[3,4],[1,5],[3,5]]"
+            },
+            new Constellation
+            {
+                Id = 7,
+                CategoryId = 4,
+                Code = "finance-1",
+                Name = "Золотий Стрілець",
+                SortOrder = 1,
+                StarCount = 5,
+                StarCoordinates = "[{\"x\":0.20,\"y\":0.75},{\"x\":0.45,\"y\":0.55},{\"x\":0.75,\"y\":0.25},{\"x\":0.55,\"y\":0.25},{\"x\":0.75,\"y\":0.45}]",
+                StarLines = "[[0,1],[1,2],[3,2],[4,2]]"
+            },
+            new Constellation
+            {
+                Id = 8,
+                CategoryId = 4,
+                Code = "finance-2",
+                Name = "Терези Достатку",
+                SortOrder = 2,
+                StarCount = 6,
+                StarCoordinates = "[{\"x\":0.50,\"y\":0.22},{\"x\":0.22,\"y\":0.42},{\"x\":0.78,\"y\":0.42},{\"x\":0.22,\"y\":0.72},{\"x\":0.78,\"y\":0.72},{\"x\":0.50,\"y\":0.82}]",
+                StarLines = "[[1,0],[0,2],[1,3],[2,4],[0,5]]"
+            },
+            new Constellation
+            {
+                Id = 9,
+                CategoryId = 5,
+                Code = "relationships-1",
+                Name = "Сузір'я Близнюків",
+                SortOrder = 1,
+                StarCount = 6,
+                StarCoordinates = "[{\"x\":0.32,\"y\":0.25},{\"x\":0.68,\"y\":0.25},{\"x\":0.32,\"y\":0.55},{\"x\":0.68,\"y\":0.55},{\"x\":0.28,\"y\":0.82},{\"x\":0.72,\"y\":0.82}]",
+                StarLines = "[[0,1],[0,2],[1,3],[2,3],[2,4],[3,5]]"
+            },
+            new Constellation
+            {
+                Id = 10,
+                CategoryId = 5,
+                Code = "relationships-2",
+                Name = "Міст Гармонії",
+                SortOrder = 2,
+                StarCount = 5,
+                StarCoordinates = "[{\"x\":0.15,\"y\":0.68},{\"x\":0.32,\"y\":0.42},{\"x\":0.50,\"y\":0.32},{\"x\":0.68,\"y\":0.42},{\"x\":0.85,\"y\":0.68}]",
+                StarLines = "[[0,1],[1,2],[2,3],[3,4]]"
+            },
+            new Constellation
+            {
+                Id = 11,
+                CategoryId = 6,
+                Code = "self-dev-1",
+                Name = "Внутрішній Оріон",
+                SortOrder = 1,
+                StarCount = 7,
+                StarCoordinates = "[{\"x\":0.30,\"y\":0.20},{\"x\":0.70,\"y\":0.22},{\"x\":0.42,\"y\":0.50},{\"x\":0.50,\"y\":0.48},{\"x\":0.58,\"y\":0.46},{\"x\":0.28,\"y\":0.80},{\"x\":0.72,\"y\":0.78}]",
+                StarLines = "[[0,2],[1,4],[2,3],[3,4],[2,5],[4,6]]"
+            },
+            new Constellation
+            {
+                Id = 12,
+                CategoryId = 6,
+                Code = "self-dev-2",
+                Name = "Сходження Ліри",
+                SortOrder = 2,
+                StarCount = 5,
+                StarCoordinates = "[{\"x\":0.50,\"y\":0.18},{\"x\":0.32,\"y\":0.42},{\"x\":0.68,\"y\":0.42},{\"x\":0.36,\"y\":0.76},{\"x\":0.64,\"y\":0.76}]",
+                StarLines = "[[0,1],[0,2],[1,3],[2,4],[3,4]]"
+            },
+            new Constellation
+            {
+                Id = 13,
+                CategoryId = 7,
+                Code = "leisure-1",
+                Name = "Тиха Гавань",
+                SortOrder = 1,
+                StarCount = 5,
+                StarCoordinates = "[{\"x\":0.20,\"y\":0.45},{\"x\":0.38,\"y\":0.30},{\"x\":0.62,\"y\":0.30},{\"x\":0.80,\"y\":0.45},{\"x\":0.50,\"y\":0.75}]",
+                StarLines = "[[0,1],[1,2],[2,3],[3,4],[4,0]]"
+            },
+            new Constellation
+            {
+                Id = 14,
+                CategoryId = 7,
+                Code = "leisure-2",
+                Name = "Зоряний Вітрильник",
+                SortOrder = 2,
+                StarCount = 6,
+                StarCoordinates = "[{\"x\":0.50,\"y\":0.18},{\"x\":0.50,\"y\":0.62},{\"x\":0.78,\"y\":0.58},{\"x\":0.22,\"y\":0.65},{\"x\":0.35,\"y\":0.80},{\"x\":0.68,\"y\":0.80}]",
+                StarLines = "[[0,1],[0,2],[1,2],[3,4],[4,5],[5,2]]"
+            }
         );
 
         var cosmos = modelBuilder.Entity<PersonalCosmos>();
@@ -503,5 +646,54 @@ public sealed class AppDbContext : DbContext
         cosmosConstellation.HasIndex(x => new { x.CosmosId, x.ConstellationId })
             .IsUnique()
             .HasDatabaseName("ux_cosmos_constellations_cosmos_template");
+            
+            var pointAccrual = modelBuilder.Entity<PointAccrual>();
+
+        pointAccrual.ToTable("point_accruals", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_point_accruals_points",
+                "\"Points\" > 0");
+        });
+
+        pointAccrual.HasKey(x => x.Id);
+
+        pointAccrual.Property(x => x.EventType)
+            .HasConversion<string>()
+            .HasMaxLength(50)
+            .IsRequired();
+
+        pointAccrual.Property(x => x.ReferenceId)
+            .IsRequired();
+
+        pointAccrual.Property(x => x.Points)
+            .IsRequired();
+
+        pointAccrual.Property(x => x.Description)
+            .HasMaxLength(250);
+
+        pointAccrual.Property(x => x.CreatedAtUtc)
+            .IsRequired();
+
+        pointAccrual.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        pointAccrual.HasOne<Category>()
+            .WithMany()
+            .HasForeignKey(x => x.CategoryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        pointAccrual.HasIndex(x => new
+            {
+                x.UserId,
+                x.EventType,
+                x.ReferenceId
+            })
+            .IsUnique()
+            .HasDatabaseName("ux_point_accruals_user_event_ref");
+
+        pointAccrual.HasIndex(x => new { x.UserId, x.CreatedAtUtc });
     }
 }

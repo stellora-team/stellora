@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Stellora.Api.Contracts.Goals;
 using Stellora.Api.Data;
+using Stellora.Api.Helpers;
 using Stellora.Api.Models;
 
 namespace Stellora.Api.Controllers;
@@ -196,6 +197,8 @@ public sealed class GoalsController : ControllerBase
             return NotFound();
         }
 
+        var wasCompleted = goal.Status == GoalStatus.Completed;
+
         var normalizedTitle = request.Title.Trim();
         if (string.IsNullOrEmpty(normalizedTitle))
         {
@@ -274,6 +277,19 @@ public sealed class GoalsController : ControllerBase
         try
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
+
+            if (!wasCompleted && goal.Status == GoalStatus.Completed)
+            {
+                await PointAccrualHelper.TryAwardAsync(
+                    _dbContext,
+                    userId,
+                    PointEventType.GoalCompleted,
+                    goal.Id,
+                    points: 50,
+                    categoryId: goal.CategoryId,
+                    description: $"Завершено ціль: {goal.Title}",
+                    cancellationToken: cancellationToken);
+            }
         }
         catch (DbUpdateConcurrencyException)
         {

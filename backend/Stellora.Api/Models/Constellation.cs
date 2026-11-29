@@ -15,4 +15,6 @@ public sealed class Constellation
     public int StarCount { get; set; }
 
     public required string StarCoordinates { get; set; }
+
+    public required string StarLines { get; set; }
 }
