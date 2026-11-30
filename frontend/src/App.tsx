@@ -1,16 +1,17 @@
-
 import { useEffect, useState } from 'react';
 import LoginCard from './components/LoginCard';
 import RegisterCard from './components/RegisterCard';
 import HomePage from './pages/HomePage';
 import PlannerPage from './pages/PlannerPage';
 import ProfilePage from './pages/ProfilePage';
+import HabitsPage from './pages/HabitsPage';
+import StatisticsPage from './pages/StatisticsPage';
 import { getCurrentUser, logoutUser, type UserProfile } from './services/authService';
 import logoIcon from './assets/icons/logo.svg';
 import './App.css';
 
-
-type AuthPage = 'login' | 'register' | 'home' | 'planner' | 'profile';
+type AuthPage = 'login' | 'register' | 'home' | 'planner' | 'profile' | 'habits' | 'statistics';
+type AppNavigationDestination = 'home' | 'planner' | 'profile' | 'habits' | 'statistics';
 
 function App() {
   const [page, setPage] = useState<AuthPage>('register');
@@ -63,6 +64,10 @@ function App() {
     }
   }
 
+  function handlePageNavigate(destination: AppNavigationDestination) {
+    setPage(destination);
+  }
+
   if (checkingSession) {
     return (
       <main className="app-loading" role="status">
@@ -82,6 +87,10 @@ function App() {
             setPage('profile');
           } else if (destination === 'planner') {
             setPage('planner');
+          } else if (destination === 'habits') {
+            setPage('habits');
+          } else if (destination === 'statistics') {
+            setPage('statistics');
           }
         }}
       />
@@ -97,6 +106,10 @@ function App() {
             setPage('profile');
           } else if (destination === 'home') {
             setPage('home');
+          } else if (destination === 'habits') {
+            setPage('habits');
+          } else if (destination === 'statistics') {
+            setPage('statistics');
           }
         }}
       />
@@ -107,11 +120,32 @@ function App() {
     return (
       <ProfilePage
         userName={user.displayName}
+        onBack={() => handlePageNavigate('home')}
+        onNavigate={handlePageNavigate}
+      />
+    );
+  }
+
+  if (page === 'statistics' && user) {
+    return (
+      <StatisticsPage
+        userName={user.displayName}
+        userId={user.id}
+        onBack={() => setPage('home')}
+        onNavigate={(destination) => setPage(destination)}
+      />
+    );
+  }
+
+  if (page === 'habits' && user) {
+    return (
+      <HabitsPage
+        userName={user.displayName}
+        userId={user.id}
         onBack={() => setPage('home')}
         onNavigate={(destination) => {
-          if (destination === 'planner') {
-            setPage('planner');
-          }
+          if (destination === 'profile') setPage('profile');
+          if (destination === 'main') setPage('home');
         }}
       />
     );
@@ -163,7 +197,8 @@ function App() {
             космос розвитку
           </h2>
           <p className="intro-text">
-            Плануй. Розвивай звички. Досягай цілей. Створи свою унікальну галактику.
+            Плануй. Розвивай звички. Досягай цілей. Створи свою унікальну
+            галактику.
           </p>
         </div>
 
