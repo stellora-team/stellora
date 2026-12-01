@@ -8,6 +8,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.OpenApi;
 using Stellora.Api.OpenApi;
+using Stellora.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,8 +17,11 @@ var connectionString = builder.Configuration
                        ?? throw new InvalidOperationException(
                            "Connection string 'DefaultConnection' is not configured!");
 
+
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(connectionString));
+
+builder.Services.AddScoped<GoalProgressService>();
 
 builder.Services.AddControllers();
 

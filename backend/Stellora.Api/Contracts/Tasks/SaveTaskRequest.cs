@@ -18,12 +18,16 @@ public sealed class SaveTaskRequest
     public string? Description
     {
         get => _description;
-        set => _description = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+        set => _description =
+            string.IsNullOrWhiteSpace(value)
+                ? null
+                : value.Trim();
     }
 
     [Range(1, int.MaxValue)]
     public int CategoryId { get; set; }
 
-    // An offset is accepted and normalized to UTC before storing in PostgreSQL.
+    public Guid? GoalId { get; set; }
+
     public DateTimeOffset? DeadlineUtc { get; set; }
 }

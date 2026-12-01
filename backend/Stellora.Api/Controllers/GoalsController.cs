@@ -186,6 +186,15 @@ public sealed class GoalsController : ControllerBase
             return Unauthorized();
         }
 
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
+
+        await UserMutationLock.AcquireAsync(
+            _dbContext,
+            userId,
+            cancellationToken);
+
         var goal = await _dbContext.Goals
             .SingleOrDefaultAsync(
                 candidate => candidate.Id == id &&
@@ -197,7 +206,24 @@ public sealed class GoalsController : ControllerBase
             return NotFound();
         }
 
-        var wasCompleted = goal.Status == GoalStatus.Completed;
+        var hasLinkedTasks = await _dbContext.Tasks
+            .AnyAsync(
+                task => task.GoalId == goal.Id &&
+                        task.UserId == userId,
+                cancellationToken);
+
+        if (hasLinkedTasks &&
+            ((request.Progress.HasValue &&
+              request.Progress.Value != goal.Progress) ||
+             (request.Status.HasValue &&
+              request.Status.Value != goal.Status)))
+        {
+            return Conflict(new
+            {
+                message =
+                    "Goal progress and status are managed by its linked tasks."
+            });
+        }
 
         var normalizedTitle = request.Title.Trim();
         if (string.IsNullOrEmpty(normalizedTitle))
@@ -266,6 +292,25 @@ public sealed class GoalsController : ControllerBase
             }
         }
 
+        if (!hasLinkedTasks)
+        {
+            var expectedStatus = goal.Progress switch
+            {
+                0 => GoalStatus.Active,
+                100 => GoalStatus.Completed,
+                _ => GoalStatus.ProgressUpdated
+            };
+
+            if (goal.Status != expectedStatus)
+            {
+                ModelState.AddModelError(
+                    nameof(request.Status),
+                    "Goal status must match its progress.");
+
+                return ValidationProblem(ModelState);
+            }
+        }
+
         goal.Title = normalizedTitle;
         goal.Description = string.IsNullOrWhiteSpace(request.Description)
             ? null
@@ -278,22 +323,16 @@ public sealed class GoalsController : ControllerBase
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
 
-            if (!wasCompleted && goal.Status == GoalStatus.Completed)
-            {
-                await PointAccrualHelper.TryAwardAsync(
-                    _dbContext,
-                    userId,
-                    PointEventType.GoalCompleted,
-                    goal.Id,
-                    points: 50,
-                    categoryId: goal.CategoryId,
-                    description: $"Завершено ціль: {goal.Title}",
-                    cancellationToken: cancellationToken);
-            }
+            await PointAccrualHelper.SyncGoalRewardAsync(
+                _dbContext,
+                goal,
+                cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
-            return NotFound();
+            return Conflict();
         }
 
         return Ok(ToResponse(goal));
@@ -309,8 +348,19 @@ public sealed class GoalsController : ControllerBase
             return Unauthorized();
         }
 
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
+
+        await UserMutationLock.AcquireAsync(
+            _dbContext,
+            userId,
+            cancellationToken);
+
         var deletedCount = await _dbContext.Goals
-            .Where(goal => goal.Id == id && goal.UserId == userId)
+            .Where(goal =>
+                goal.Id == id &&
+                goal.UserId == userId)
             .ExecuteDeleteAsync(cancellationToken);
 
         if (deletedCount == 0)
@@ -318,8 +368,17 @@ public sealed class GoalsController : ControllerBase
             return NotFound();
         }
 
+        await PointAccrualHelper.RevokeGoalRewardAsync(
+            _dbContext,
+            userId,
+            id,
+            cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
         return NoContent();
     }
+
 
     private static DateTime NormalizeUtc(DateTime value)
     {

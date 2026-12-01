@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using Stellora.Api.Contracts.Tasks;
 using Stellora.Api.Data;
 using Stellora.Api.Models;
+using Stellora.Api.Services;
+using Stellora.Api.Helpers;
 
 namespace Stellora.Api.Controllers;
 
@@ -15,11 +17,16 @@ namespace Stellora.Api.Controllers;
 public sealed class TasksController : ControllerBase
 {
     private readonly AppDbContext _dbContext;
+    private readonly GoalProgressService _goalProgressService;
 
-    public TasksController(AppDbContext dbContext)
+    public TasksController(
+        AppDbContext dbContext,
+        GoalProgressService goalProgressService)
     {
         _dbContext = dbContext;
+        _goalProgressService = goalProgressService;
     }
+    [HttpPost]
 
     [HttpPost]
     public async Task<ActionResult<TaskResponse>> Create(
@@ -31,7 +38,15 @@ public sealed class TasksController : ControllerBase
             return Unauthorized();
         }
 
-        await ValidateFields(request, null, cancellationToken);
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
+
+        await UserMutationLock.AcquireAsync(
+            _dbContext, userId, cancellationToken);
+
+        await ValidateFields(
+            request, userId, null, cancellationToken);
 
         if (!ModelState.IsValid)
         {
@@ -44,11 +59,20 @@ public sealed class TasksController : ControllerBase
             Title = request.Title,
             Description = request.Description,
             CategoryId = request.CategoryId,
+            GoalId = request.GoalId,
             DeadlineUtc = request.DeadlineUtc?.UtcDateTime
         };
 
         _dbContext.Tasks.Add(task);
+
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await _goalProgressService.RecalculateAffectedAsync(
+            userId, cancellationToken, task.GoalId);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
 
         return CreatedAtAction(
             nameof(GetById),
@@ -56,14 +80,21 @@ public sealed class TasksController : ControllerBase
             ToResponse(task));
     }
 
+
     [HttpGet]
     public async Task<ActionResult<TaskPageResponse>> GetAll(
         CancellationToken cancellationToken,
         [FromQuery, RegularExpression(
-            "^(Created|Active|Scheduled|Completed)$")] string? status = null,
-        [FromQuery, Range(1, int.MaxValue)] int? categoryId = null,
-        [FromQuery, Range(1, 1_000_000)] int page = 1,
-        [FromQuery, Range(1, 100)] int pageSize = 20)
+             "^(Created|Active|Scheduled|Completed)$")]
+        string? status = null,
+        [FromQuery, Range(1, int.MaxValue)]
+        int? categoryId = null,
+        [FromQuery, Range(1, 1_000_000)]
+        int page = 1,
+        [FromQuery, Range(1, 100)]
+        int pageSize = 20,
+        [FromQuery]
+        Guid? goalId = null)
     {
         if (!Guid.TryParse(User.FindFirst("sub")?.Value, out var userId))
         {
@@ -100,6 +131,11 @@ public sealed class TasksController : ControllerBase
                 task => task.CategoryId == categoryId.Value);
         }
 
+        if (goalId.HasValue)
+        {
+            query = query.Where(
+                task => task.GoalId == goalId.Value);
+        }
         var totalCount = await query.CountAsync(cancellationToken);
 
         var tasks = await query
@@ -141,6 +177,7 @@ public sealed class TasksController : ControllerBase
         return Ok(ToResponse(task));
     }
 
+
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<TaskResponse>> Update(
         Guid id,
@@ -151,6 +188,13 @@ public sealed class TasksController : ControllerBase
         {
             return Unauthorized();
         }
+
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
+
+        await UserMutationLock.AcquireAsync(
+            _dbContext, userId, cancellationToken);
 
         var task = await _dbContext.Tasks
             .SingleOrDefaultAsync(
@@ -163,43 +207,49 @@ public sealed class TasksController : ControllerBase
             return NotFound();
         }
 
-        await ValidateFields(request, task.DeadlineUtc, cancellationToken);
+        await ValidateFields(
+            request,
+            userId,
+            task.DeadlineUtc,
+            cancellationToken);
 
         if (!ModelState.IsValid)
         {
             return ValidationProblem(ModelState);
         }
 
+        var previousGoalId = task.GoalId;
+
         task.Title = request.Title;
         task.Description = request.Description;
         task.CategoryId = request.CategoryId;
+        task.GoalId = request.GoalId;
         task.DeadlineUtc = request.DeadlineUtc?.UtcDateTime;
         task.UpdatedAtUtc = DateTime.UtcNow;
 
         try
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
+
+            await _goalProgressService.RecalculateAffectedAsync(
+                userId,
+                cancellationToken,
+                previousGoalId,
+                task.GoalId);
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
-            return NotFound();
+            return Conflict();
         }
 
-        // Получаем актуальный статус, если его меняли параллельно.
-        var saved = await _dbContext.Tasks
-            .AsNoTracking()
-            .SingleOrDefaultAsync(
-                candidate => candidate.Id == id &&
-                             candidate.UserId == userId,
-                cancellationToken);
-
-        if (saved is null)
-        {
-            return NotFound();
-        }
-
-        return Ok(ToResponse(saved));
+        return Ok(ToResponse(task));
     }
+
+
 
     [HttpPut("{id:guid}/status")]
     public async Task<IActionResult> ChangeStatus(
@@ -212,31 +262,65 @@ public sealed class TasksController : ControllerBase
             return Unauthorized();
         }
 
-        var status = ParseStatus(request.Status);
-        var now = DateTime.UtcNow;
-
-        var updatedCount = await _dbContext.Tasks
-            .Where(task => task.Id == id && task.UserId == userId)
-            .ExecuteUpdateAsync(
-                setters => setters
-                    .SetProperty(
-                        task => task.CompletedAtUtc,
-                        task => status == TaskItemStatus.Completed
-                            ? task.CompletedAtUtc ?? (DateTime?)now
-                            : null)
-                    .SetProperty(
-                        task => task.Progress,
-                        task => status == TaskItemStatus.Completed ? 100
-                            : status == TaskItemStatus.Created ? 0
-                            : task.Status == TaskItemStatus.Completed ? 0 : task.Progress)
-                    .SetProperty(
-                        task => task.UpdatedAtUtc,
-                        task => task.Status == status ? task.UpdatedAtUtc : (DateTime?)now)
-                    .SetProperty(task => task.Status, status),
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
                 cancellationToken);
 
-        return updatedCount == 0 ? NotFound() : NoContent();
+        await UserMutationLock.AcquireAsync(
+            _dbContext, userId, cancellationToken);
+
+        var task = await _dbContext.Tasks
+            .SingleOrDefaultAsync(
+                candidate => candidate.Id == id &&
+                             candidate.UserId == userId,
+                cancellationToken);
+
+        if (task is null)
+        {
+            return NotFound();
+        }
+
+        var status = ParseStatus(request.Status);
+
+        if (task.Status == status)
+        {
+            return NoContent();
+        }
+
+        var now = DateTime.UtcNow;
+        var wasCompleted = task.Status == TaskItemStatus.Completed;
+
+        task.Status = status;
+        task.UpdatedAtUtc = now;
+
+        if (status == TaskItemStatus.Completed)
+        {
+            task.Progress = 100;
+            task.CompletedAtUtc ??= now;
+        }
+        else
+        {
+            task.CompletedAtUtc = null;
+
+            if (wasCompleted || status == TaskItemStatus.Created)
+            {
+                task.Progress = 0;
+            }
+        }
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await _goalProgressService.RecalculateAffectedAsync(
+            userId, cancellationToken, task.GoalId);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return NoContent();
     }
+
+
 
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(
@@ -248,33 +332,83 @@ public sealed class TasksController : ControllerBase
             return Unauthorized();
         }
 
-        var deletedCount = await _dbContext.Tasks
-            .Where(task => task.Id == id && task.UserId == userId)
-            .ExecuteDeleteAsync(cancellationToken);
+        await using var transaction =
+            await _dbContext.Database.BeginTransactionAsync(
+                cancellationToken);
 
-        if (deletedCount == 0)
+        await UserMutationLock.AcquireAsync(
+            _dbContext, userId, cancellationToken);
+
+        var task = await _dbContext.Tasks
+            .SingleOrDefaultAsync(
+                candidate => candidate.Id == id &&
+                             candidate.UserId == userId,
+                cancellationToken);
+
+        if (task is null)
         {
             return NotFound();
         }
 
+        var goalId = task.GoalId;
+
+        _dbContext.Tasks.Remove(task);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await _goalProgressService.RecalculateAffectedAsync(
+            userId, cancellationToken, goalId);
+
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
+
         return NoContent();
     }
 
+
     private async Task ValidateFields(
         SaveTaskRequest request,
+        Guid userId,
         DateTime? existingDeadlineUtc,
         CancellationToken cancellationToken)
     {
-        if (!await _dbContext.Categories.AnyAsync(
-                category => category.Id == request.CategoryId, cancellationToken))
+        var categoryExists = await _dbContext.Categories
+            .AnyAsync(
+                category => category.Id == request.CategoryId,
+                cancellationToken);
+
+        if (!categoryExists)
         {
-            ModelState.AddModelError(nameof(request.CategoryId), "Category does not exist.");
+            ModelState.AddModelError(
+                nameof(request.CategoryId),
+                "Category does not exist.");
+        }
+
+        if (request.GoalId is Guid goalId)
+        {
+            var goalExists = await _dbContext.Goals
+                .AnyAsync(
+                    goal => goal.Id == goalId &&
+                            goal.UserId == userId,
+                    cancellationToken);
+
+            if (!goalExists)
+            {
+                ModelState.AddModelError(
+                    nameof(request.GoalId),
+                    "Goal does not exist.");
+            }
         }
 
         var deadline = request.DeadlineUtc?.UtcDateTime;
-        if (deadline.HasValue && deadline <= DateTime.UtcNow && deadline != existingDeadlineUtc)
+
+        if (deadline.HasValue &&
+            deadline <= DateTime.UtcNow &&
+            deadline != existingDeadlineUtc)
         {
-            ModelState.AddModelError(nameof(request.DeadlineUtc),
+            ModelState.AddModelError(
+                nameof(request.DeadlineUtc),
                 "A new deadline must be in the future.");
         }
     }

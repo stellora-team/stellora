@@ -32,8 +32,12 @@ public sealed class Goal
 
     public DateTime? UpdatedAtUtc { get; set; }
 
+
     public bool TryTransitionTo(GoalStatus nextStatus)
     {
+        if (!Enum.IsDefined(nextStatus))
+            return false;
+
         if (Status == nextStatus)
             return true;
 
@@ -41,23 +45,45 @@ public sealed class Goal
         {
             (GoalStatus.Created, GoalStatus.Active) => true,
             (GoalStatus.Created, GoalStatus.Completed) => true,
+
             (GoalStatus.Active, GoalStatus.ProgressUpdated) => true,
             (GoalStatus.Active, GoalStatus.Completed) => true,
-            (GoalStatus.ProgressUpdated, GoalStatus.ProgressUpdated) => true,
+
+            (GoalStatus.ProgressUpdated, GoalStatus.Active) => true,
             (GoalStatus.ProgressUpdated, GoalStatus.Completed) => true,
+
+            (GoalStatus.Completed, GoalStatus.Active) => true,
+            (GoalStatus.Completed, GoalStatus.ProgressUpdated) => true,
+
             _ => false
         };
 
         if (!isAllowed)
             return false;
 
+        var now = DateTime.UtcNow;
+        var wasCompleted = Status == GoalStatus.Completed;
+
         Status = nextStatus;
-        UpdatedAtUtc = DateTime.UtcNow;
+        UpdatedAtUtc = now;
 
         if (nextStatus == GoalStatus.Completed)
         {
             Progress = 100;
-            CompletedAtUtc ??= DateTime.UtcNow;
+            CompletedAtUtc ??= now;
+        }
+        else
+        {
+            CompletedAtUtc = null;
+
+            if (nextStatus == GoalStatus.Active)
+            {
+                Progress = 0;
+            }
+            else if (wasCompleted)
+            {
+                Progress = 0;
+            }
         }
 
         return true;
