@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import LoginCard from './components/LoginCard';
 import RegisterCard from './components/RegisterCard';
 import HomePage from './pages/HomePage';
+import GoalsPage from './pages/GoalsPage';
 import ProfilePage from './pages/ProfilePage';
 import HabitsPage from './pages/HabitsPage';
 import { getCurrentUser, logoutUser, type UserProfile } from './services/authService';
@@ -9,7 +10,14 @@ import logoIcon from './assets/icons/logo.svg';
 import './App.css';
 import StatisticsPage from './pages/StatisticsPage';
 
-type AuthPage = 'login' | 'register' | 'home' | 'profile' | 'habits' | 'statistics';
+type AuthPage =
+  | 'login'
+  | 'register'
+  | 'home'
+  | 'goals'
+  | 'profile'
+  | 'habits'
+  | 'statistics';
 type AppNavigationDestination = 'home' | 'profile' | 'habits' | 'statistics';
 
 function App() {
@@ -87,9 +95,26 @@ function App() {
           } else if (destination === 'habits') {
             setPage('habits');
           }
+          if (destination === 'goals') {
+            setPage('goals');
+          }
           if (destination === 'statistics') {
             setPage('statistics');
           }
+        }}
+      />
+    );
+  }
+
+  if (page === 'goals' && user) {
+    return (
+      <GoalsPage
+        onNavigate={(destination) => {
+          if (destination === 'home') setPage('home');
+          if (destination === 'goals') setPage('goals');
+          if (destination === 'profile') setPage('profile');
+          if (destination === 'habits') setPage('habits');
+          if (destination === 'statistics') setPage('statistics');
         }}
       />
     );

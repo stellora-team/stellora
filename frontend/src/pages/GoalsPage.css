@@ -171,6 +171,9 @@
   border: 1px solid #8050b7;
   border-radius: 20px;
   background-color: #1a1040;
+  background-image:
+    radial-gradient(ellipse at 75% 100%, rgba(116, 56, 186, 0.58), transparent 50%),
+    linear-gradient(120deg, #1a1040 0%, #211142 50%, #31164f 100%);
   background-position: center;
   background-size: cover;
   color: #f2eeff;
@@ -642,6 +645,9 @@
   border: 1px solid #8050b7;
   border-radius: 15px;
   background-color: #1a1040;
+  background-image:
+    radial-gradient(ellipse at 75% 100%, rgba(116, 56, 186, 0.58), transparent 50%),
+    linear-gradient(120deg, #1a1040 0%, #211142 50%, #31164f 100%);
   background-position: center;
   background-size: cover;
 }

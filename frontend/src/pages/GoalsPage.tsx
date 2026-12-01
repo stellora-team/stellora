@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactNode } from 'react';
 import logoIcon from '../assets/icons/logo.svg';
-import bannerImage from '../assets/images/planner-banner.png';
 import { authenticatedRequest } from '../services/authService';
 import {
   createGoal,
@@ -1064,7 +1063,6 @@ function GoalDetails({
 
       <section
         className="goal-details-hero"
-        style={{ backgroundImage: `url(${bannerImage})` }}
       >
         <span
           className="goal-details-category-icon"
@@ -1361,7 +1359,6 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
             <>
           <section
             className="goals-banner"
-            style={{ backgroundImage: `url(${bannerImage})` }}
           >
             <Icon name="goals" className="goals-banner-icon" />
            <h1 style={{ color: 'white' }}>Цілі</h1>

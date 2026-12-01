@@ -126,6 +126,21 @@ export interface CalendarResponse {
 
 export type GoalStatus = 'Created' | 'Active' | 'ProgressUpdated' | 'Completed';
 
+export type TaskStatus = 'Created' | 'Active' | 'Scheduled' | 'Completed';
+
+export interface ApiTask {
+  id: string;
+  userId: string;
+  goalId: string | null;
+  categoryId: string;
+  title: string;
+  description: string | null;
+  deadline: string;
+  status: TaskStatus;
+  progress: number;
+  completedAt: string | null;
+}
+
 export interface ApiGoal {
   id: string;
   categoryId: number;
