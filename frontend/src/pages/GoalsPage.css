@@ -948,21 +948,21 @@
 
 .goal-task-checkbox {
   display: grid;
-  flex: 0 0 22px;
-  width: 22px;
-  height: 22px;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
   place-items: center;
   padding: 0;
-  border: 1px solid #a99bc7;
-  border-radius: 5px;
+  border: 2px solid #a99bc7;
+  border-radius: 6px;
   background: transparent;
   color: #fff;
   cursor: pointer;
 }
 
 .goal-task-checkbox.is-completed {
-  border-color: #b94aff;
-  background: linear-gradient(135deg, #a63df2, #d146df);
+  border-color: #c149f4;
+  background: linear-gradient(135deg, #a63df2, #cf3de5);
 }
 
 .goal-task-checkbox:disabled {
@@ -997,17 +997,17 @@
 
 .goal-task-status {
   flex: 0 0 auto;
-  padding: 6px 13px;
+  padding: 7px 14px;
   border-radius: 18px;
-  background: rgba(128, 79, 205, 0.25);
+  background: #30245c;
   color: #cbb0ff;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1;
   white-space: nowrap;
 }
 
 .goal-task-status.is-completed {
-  background: rgba(18, 126, 75, 0.35);
+  background: #153c2d;
   color: #31dc8e;
 }
 
@@ -1717,34 +1717,79 @@
 }
 
 .task-goal-field {
+  position: relative;
   display: block;
   margin: 0 0 4px;
 }
 
-.task-goal-pill,
 .task-goal-select {
   display: inline-flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   max-width: 100%;
-  min-height: 27px;
-  padding: 5px 12px;
+  min-height: 40px;
+  padding: 8px 16px;
   border: 0;
   border-radius: 18px;
   background: #47277f;
   color: #f0e8ff;
-  font-size: 11px;
-}
-
-.task-goal-select {
-  width: 100%;
-  border: 1px solid #7541ad;
-  font: inherit;
+  font-size: 14px;
+  text-align: left;
   cursor: pointer;
 }
 
-.task-goal-select option {
+.task-goal-select > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-goal-select svg {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.task-goal-select:focus-visible,
+.task-goal-option:focus-visible {
+  outline: 2px solid #b474ff;
+  outline-offset: 2px;
+}
+
+.task-goal-options {
+  position: absolute;
+  z-index: 8;
+  top: calc(100% + 10px);
+  left: 0;
+  display: grid;
+  width: max(100%, 250px);
+  max-width: min(360px, calc(100vw - 48px));
+  max-height: 240px;
+  gap: 4px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 2px solid #8050e8;
+  border-radius: 16px;
   background: #19122f;
-  color: #f0e8ff;
+  box-shadow: 0 12px 30px rgba(5, 3, 18, 0.45);
+}
+
+.task-goal-option {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #e6deef;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.task-goal-option:hover,
+.task-goal-option.is-selected {
+  background: #30215b;
 }
 
 .task-form-field {

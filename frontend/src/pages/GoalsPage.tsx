@@ -1086,6 +1086,7 @@ function TaskEditorModal({
   const [titleError, setTitleError] = useState(false);
   const [description, setDescription] = useState(task?.description ?? '');
   const [goalId, setGoalId] = useState(task?.goalId ?? currentGoal.id);
+  const [goalListOpen, setGoalListOpen] = useState(false);
   const initialDateTime = getTaskDateTime(task?.deadlineUtc ?? null);
   const [date, setDate] = useState(initialDateTime.date);
   const [time, setTime] = useState(initialDateTime.time);
@@ -1137,29 +1138,68 @@ function TaskEditorModal({
             <Icon name="close" />
           </button>
         </div>
-        <form className="goal-editor-form task-editor-form" onSubmit={submit}>
-          <label className="task-goal-field">
-            {mode === 'create' ? (
-              <span className="task-goal-pill">
-                {uk.goals.tasks.goalLabel}: {currentGoal.title}
+        <form
+          className="goal-editor-form task-editor-form"
+          onSubmit={submit}
+          onClick={(event) => {
+            if (
+              !(event.target instanceof Element) ||
+              !event.target.closest('.task-goal-field')
+            ) {
+              setGoalListOpen(false);
+            }
+          }}
+        >
+          <div
+            className="task-goal-field"
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && goalListOpen) {
+                event.preventDefault();
+                event.stopPropagation();
+                setGoalListOpen(false);
+              }
+            }}
+          >
+            <button
+              type="button"
+              className="task-goal-select"
+              aria-label={`${uk.goals.tasks.goalLabel}: ${goals.find((goal) => goal.id === goalId)?.title ?? currentGoal.title}`}
+              aria-haspopup="listbox"
+              aria-expanded={goalListOpen}
+              onClick={() => setGoalListOpen((open) => !open)}
+              disabled={busy}
+            >
+              <span>
+                {uk.goals.tasks.goalLabel}:{' '}
+                {goals.find((goal) => goal.id === goalId)?.title ?? currentGoal.title}
               </span>
-            ) : (
-              <select
-                className="task-goal-select"
-                aria-label={uk.goals.tasks.goalLabel}
-                value={goalId}
-                onChange={(event) => setGoalId(event.target.value)}
-                disabled={busy}
-                required
+              <Icon name="chevron" />
+            </button>
+            {goalListOpen && (
+              <div
+                className="task-goal-options"
+                role="listbox"
+                aria-label={uk.goals.title}
               >
                 {goals.map((goal) => (
-                  <option value={goal.id} key={goal.id}>
-                    {uk.goals.tasks.goalLabel}: {goal.title}
-                  </option>
+                  <button
+                    type="button"
+                    className={`task-goal-option${goal.id === goalId ? ' is-selected' : ''}`}
+                    role="option"
+                    aria-selected={goal.id === goalId}
+                    key={goal.id}
+                    onClick={() => {
+                      setGoalId(goal.id);
+                      setGoalListOpen(false);
+                    }}
+                    disabled={busy}
+                  >
+                    {goal.title}
+                  </button>
                 ))}
-              </select>
+              </div>
             )}
-          </label>
+          </div>
           <label className="goal-form-field task-form-field">
             <span>{uk.goals.tasks.taskName}</span>
             <input
@@ -1620,7 +1660,9 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
     () =>
       statusFilter === 'all'
         ? goals
-        : goals.filter((goal) => goal.status === statusFilter),
+        : goals.filter(
+            (goal) => getGoalPresentation(goal).status === statusFilter,
+          ),
     [goals, statusFilter],
   );
   const categoryLoadState: CategoryLoadState = loading
@@ -1705,6 +1747,19 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
       let previousGoalId: string | null = null;
       if (taskEditor.mode === 'edit') {
         previousGoalId = taskEditor.task.goalId;
+        if (previousGoalId !== details.goalId && details.goalId) {
+          const { items } = await fetchTasks({ goalId: details.goalId });
+          const destinationTasks = items.filter(
+            (task) => task.goalId === details.goalId,
+          );
+          setGoals((current) =>
+            current.map((goal) =>
+              goal.id === details.goalId
+                ? goalWithTasks(goal, destinationTasks)
+                : goal,
+            ),
+          );
+        }
         savedTask = await updateTask(taskEditor.task.id, details);
       } else {
         savedTask = await createTask(details);
