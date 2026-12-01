@@ -931,11 +931,93 @@
 }
 
 .goal-related-task-list li {
-  padding: 11px 12px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 5px 10px 5px 12px;
   border: 1px solid #3b2865;
   border-radius: 8px;
   background: rgba(18, 14, 42, 0.6);
   color: #e6deef;
+}
+
+.goal-related-task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.goal-task-checkbox {
+  display: grid;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #a99bc7;
+  border-radius: 5px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+.goal-task-checkbox.is-completed {
+  border-color: #b94aff;
+  background: linear-gradient(135deg, #a63df2, #d146df);
+}
+
+.goal-task-checkbox:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.goal-task-checkbox svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2.8;
+}
+
+.goal-task-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: #e6deef;
+  font-size: 13px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.goal-task-title.is-completed {
+  color: #c9bcdf;
+}
+
+.goal-task-status {
+  flex: 0 0 auto;
+  padding: 6px 13px;
+  border-radius: 18px;
+  background: rgba(128, 79, 205, 0.25);
+  color: #cbb0ff;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.goal-task-status.is-completed {
+  background: rgba(18, 126, 75, 0.35);
+  color: #31dc8e;
+}
+
+.goal-task-menu-wrap {
+  flex-basis: 20px;
+}
+
+.goal-task-menu-trigger {
+  width: 20px;
+  height: 32px;
 }
 
 .goals-feedback,
@@ -1598,6 +1680,179 @@
   z-index: 40;
 }
 
+.task-modal-backdrop {
+  z-index: 35;
+}
+
+.task-editor-modal {
+  width: min(410px, 100%);
+  padding: 14px 18px 20px;
+  border-width: 1.5px;
+  border-radius: 18px;
+}
+
+.task-editor-modal .goal-modal-heading {
+  margin-bottom: 12px;
+}
+
+.task-editor-modal .goal-modal-heading h2 {
+  font-size: 20px;
+}
+
+.task-editor-modal .goal-modal-close {
+  flex-basis: 28px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+}
+
+.task-editor-modal .goal-modal-close svg {
+  width: 20px;
+  height: 20px;
+}
+
+.task-editor-form {
+  gap: 10px;
+}
+
+.task-goal-field {
+  display: block;
+  margin: 0 0 4px;
+}
+
+.task-goal-pill,
+.task-goal-select {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 27px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 18px;
+  background: #47277f;
+  color: #f0e8ff;
+  font-size: 11px;
+}
+
+.task-goal-select {
+  width: 100%;
+  border: 1px solid #7541ad;
+  font: inherit;
+  cursor: pointer;
+}
+
+.task-goal-select option {
+  background: #19122f;
+  color: #f0e8ff;
+}
+
+.task-form-field {
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.task-form-field input[aria-invalid="true"] {
+  border-color: #ef4778;
+}
+
+.task-form-error {
+  color: #ff7b9f;
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.task-form-field input {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.task-form-field textarea {
+  min-height: 62px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  font-size: 12px;
+  resize: vertical;
+}
+
+.task-date-time-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.task-date-time-fields input {
+  min-width: 0;
+}
+
+.task-editor-actions {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.task-editor-actions.is-editing {
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+}
+
+.task-editor-actions button {
+  min-height: 40px;
+  font-size: 12px;
+}
+
+.task-delete-backdrop {
+  z-index: 45;
+}
+
+.task-delete-modal {
+  width: min(390px, 100%);
+  padding: 24px 18px 18px;
+  border-width: 1px;
+  border-radius: 18px;
+  box-shadow: 0 0 0 8px rgba(20, 13, 39, 0.72), 0 0 26px rgba(154, 61, 223, 0.24);
+}
+
+.task-delete-modal::before {
+  inset: 8px;
+  border-radius: 12px;
+}
+
+.task-delete-modal .goal-delete-icon {
+  width: 50px;
+  height: 50px;
+  margin-bottom: 9px;
+}
+
+.task-delete-modal .goal-delete-icon svg {
+  width: 23px;
+  height: 23px;
+}
+
+.task-delete-modal h2 {
+  margin-bottom: 8px;
+  font-size: 19px;
+}
+
+.task-delete-modal p {
+  margin-bottom: 17px;
+  font-size: 12px;
+}
+
+.task-delete-modal .goal-delete-actions {
+  gap: 9px;
+}
+
+.task-delete-modal .goal-delete-actions button {
+  min-height: 38px;
+  font-size: 12px;
+}
+
 .goal-delete-modal {
   position: relative;
   width: min(540px, 100%);
@@ -1988,6 +2243,26 @@
     gap: 9px;
   }
 
+  .goal-related-task {
+    gap: 7px;
+    padding-right: 6px;
+  }
+
+  .goal-task-checkbox {
+    flex-basis: 20px;
+    width: 20px;
+    height: 20px;
+  }
+
+  .goal-task-status {
+    padding: 5px 7px;
+    font-size: 9px;
+  }
+
+  .goal-task-title {
+    font-size: 11px;
+  }
+
   .goal-details-panel {
     padding: 13px;
   }
@@ -2050,6 +2325,14 @@
 
   .goal-editor-actions.is-editing .goal-save-button {
     grid-column: span 2;
+  }
+
+  .task-editor-actions.is-editing {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .task-editor-actions.is-editing .goal-save-button {
+    grid-column: auto;
   }
 
   .goal-editor-actions button,

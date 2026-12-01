@@ -141,6 +141,27 @@ export interface ApiTask {
   completedAt: string | null;
 }
 
+export type Task = ApiTask;
+
+export interface TaskPageResponse {
+  items: ApiTask[];
+  page?: number;
+  pageSize?: number;
+  totalCount?: number;
+}
+
+export interface CreateTaskDetails {
+  title: string;
+  goalId: string | null;
+  description?: string | null;
+  deadline?: string | null;
+  status?: TaskStatus;
+  progress?: number;
+  categoryId?: string;
+}
+
+export type UpdateTaskDetails = CreateTaskDetails;
+
 export interface ApiGoal {
   id: string;
   categoryId: number;
@@ -161,6 +182,55 @@ export function getGoalProgressFromTasks(tasks: ApiTask[]): number {
     (tasks.filter((task) => task.status === 'Completed').length / tasks.length) *
       100,
   );
+}
+
+export async function fetchTasks(params: {
+  goalId?: string;
+} = {}): Promise<TaskPageResponse> {
+  const searchParams = new URLSearchParams();
+  if (params.goalId) searchParams.set('goalId', params.goalId);
+
+  const query = searchParams.toString();
+  const response = await authenticatedRequest<
+    ApiTask[] | TaskPageResponse
+  >(query ? `/api/tasks?${query}` : '/api/tasks');
+
+  return Array.isArray(response)
+    ? { items: response, totalCount: response.length }
+    : response;
+}
+
+export async function createTask(details: CreateTaskDetails): Promise<ApiTask> {
+  return authenticatedRequest<ApiTask>('/api/tasks', {
+    method: 'POST',
+    body: JSON.stringify({
+      ...details,
+      description: details.description ?? null,
+      deadline: details.deadline ?? null,
+      status: details.status ?? 'Created',
+      progress: details.progress ?? 0,
+    }),
+  });
+}
+
+export async function updateTask(
+  id: string,
+  details: UpdateTaskDetails,
+): Promise<ApiTask> {
+  return authenticatedRequest<ApiTask>(`/api/tasks/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      ...details,
+      description: details.description ?? null,
+      deadline: details.deadline ?? null,
+    }),
+  });
+}
+
+export async function deleteTask(id: string): Promise<void> {
+  await authenticatedRequest<void>(`/api/tasks/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
 }
 
 export interface GoalPageResponse {
