@@ -1,17 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactNode } from 'react';
 import logoIcon from '../assets/icons/logo.svg';
-import { authenticatedRequest } from '../services/authService';
+import { ApiError, authenticatedRequest } from '../services/authService';
 import {
+  createTask,
   createGoal,
+  deleteTask,
   deleteGoal,
   fetchAllGoals,
+  fetchTasks,
   getGoalProgressFromTasks,
+  updateTask,
   updateGoal,
   type ApiCategory,
   type ApiGoal,
+  type ApiTask,
+  type CreateTaskDetails,
   type CreateGoalDetails,
   type GoalStatus,
+  type TaskStatus,
 } from '../services/homeService';
 import './GoalsPage.css';
 
@@ -64,9 +71,13 @@ type IconName =
   | 'warning'
   | 'edit'
   | 'constellation'
-  | 'close';
+  | 'close'
+  | 'check';
 
 type GoalEditorState = { mode: 'create' } | { mode: 'edit'; goal: ApiGoal };
+type TaskEditorState =
+  | { mode: 'create'; goalId: string }
+  | { mode: 'edit'; task: ApiTask };
 
 type CategoryKey =
   | 'health'
@@ -428,6 +439,7 @@ const ICONS: Record<IconName, ReactNode> = {
     </>
   ),
   close: <path d="m18 6-12 12M6 6l12 12" />,
+  check: <path d="m5 12 4 4L19 6" />,
 };
 
 function Icon({ name, className }: { name: IconName; className?: string }) {
@@ -587,6 +599,34 @@ function isGoalStatus(value: unknown): value is GoalStatus {
     value === 'ProgressUpdated' ||
     value === 'Completed'
   );
+}
+
+function getTaskDateTime(deadline: string | null): {
+  date: string;
+  time: string;
+} {
+  if (!deadline) return { date: '', time: '' };
+  const parsed = new Date(deadline);
+  if (Number.isNaN(parsed.getTime())) return { date: '', time: '' };
+  return {
+    date: toISODate(parsed),
+    time: `${String(parsed.getHours()).padStart(2, '0')}:${String(parsed.getMinutes()).padStart(2, '0')}`,
+  };
+}
+
+function getTaskDeadline(date: string, time: string): string | null {
+  if (!date && !time) return null;
+  const localDate = date || toISODate(new Date());
+  const parsed = new Date(`${localDate}T${time || '00:00'}`);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
+function goalWithTasks(goal: ApiGoal, tasks: ApiTask[]): ApiGoal {
+  return {
+    ...goal,
+    tasks,
+    progress: getGoalProgressFromTasks(tasks),
+  };
 }
 
 function GoalEditorModal({
@@ -1020,6 +1060,237 @@ function DeleteGoalModal({
   );
 }
 
+function TaskEditorModal({
+  mode,
+  task,
+  currentGoal,
+  goals,
+  busy,
+  onClose,
+  onSave,
+  onRequestDelete,
+}: {
+  mode: 'create' | 'edit';
+  task: ApiTask | null;
+  currentGoal: ApiGoal;
+  goals: ApiGoal[];
+  busy: boolean;
+  onClose: () => void;
+  onSave: (details: CreateTaskDetails) => Promise<void>;
+  onRequestDelete: () => void;
+}) {
+  const [title, setTitle] = useState(task?.title ?? '');
+  const [titleError, setTitleError] = useState(false);
+  const [description, setDescription] = useState(task?.description ?? '');
+  const [goalId, setGoalId] = useState(task?.goalId ?? currentGoal.id);
+  const initialDateTime = getTaskDateTime(task?.deadline ?? null);
+  const [date, setDate] = useState(initialDateTime.date);
+  const [time, setTime] = useState(initialDateTime.time);
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmedTitle = title.trim();
+    const selectedGoal = goals.find((goal) => goal.id === goalId);
+    if (!trimmedTitle) {
+      setTitleError(true);
+      return;
+    }
+    if (!selectedGoal) return;
+
+    void onSave({
+      title: trimmedTitle,
+      description: description.trim() || null,
+      goalId: selectedGoal.id,
+      categoryId: String(selectedGoal.categoryId),
+      deadline: getTaskDeadline(date, time),
+      status: task?.status ?? 'Created',
+      progress: task?.progress ?? 0,
+    });
+  }
+
+  return (
+    <div className="goal-modal-backdrop task-modal-backdrop" onMouseDown={onClose}>
+      <section
+        className="goal-editor-modal task-editor-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="task-editor-title"
+        onMouseDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && !busy) onClose();
+        }}
+      >
+        <div className="goal-modal-heading">
+          <h2 id="task-editor-title">
+            {mode === 'create' ? 'Додати завдання' : 'Редагувати завдання'}
+          </h2>
+          <button
+            type="button"
+            className="goal-modal-close"
+            aria-label="Закрити"
+            onClick={onClose}
+            disabled={busy}
+          >
+            <Icon name="close" />
+          </button>
+        </div>
+        <form className="goal-editor-form task-editor-form" onSubmit={submit}>
+          <label className="task-goal-field">
+            {mode === 'create' ? (
+              <span className="task-goal-pill">Ціль: {currentGoal.title}</span>
+            ) : (
+              <select
+                className="task-goal-select"
+                aria-label="Ціль"
+                value={goalId}
+                onChange={(event) => setGoalId(event.target.value)}
+                disabled={busy}
+                required
+              >
+                {goals.map((goal) => (
+                  <option value={goal.id} key={goal.id}>
+                    Ціль: {goal.title}
+                  </option>
+                ))}
+              </select>
+            )}
+          </label>
+          <label className="goal-form-field task-form-field">
+            <span>Назва завдання</span>
+            <input
+              autoFocus
+              value={title}
+              aria-invalid={titleError}
+              onChange={(event) => {
+                setTitle(event.target.value);
+                if (event.target.value.trim()) setTitleError(false);
+              }}
+              maxLength={120}
+              required
+              disabled={busy}
+            />
+            {titleError && (
+              <span className="task-form-error">Введіть назву завдання.</span>
+            )}
+          </label>
+          <label className="goal-form-field task-form-field">
+            <span>Опис</span>
+            <textarea
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              rows={3}
+              maxLength={1000}
+              disabled={busy}
+            />
+          </label>
+          <div className="task-date-time-fields">
+            <label className="goal-form-field task-form-field">
+              <span>Дата</span>
+              <input
+                type="date"
+                value={date}
+                onChange={(event) => setDate(event.target.value)}
+                disabled={busy}
+              />
+            </label>
+            <label className="goal-form-field task-form-field">
+              <span>Час</span>
+              <input
+                type="time"
+                value={time}
+                onChange={(event) => setTime(event.target.value)}
+                disabled={busy}
+              />
+            </label>
+          </div>
+          <div className={`goal-editor-actions task-editor-actions${mode === 'edit' ? ' is-editing' : ''}`}>
+            {mode === 'edit' && (
+              <button
+                type="button"
+                className="goal-delete-button"
+                onClick={onRequestDelete}
+                disabled={busy}
+              >
+                Видалити
+              </button>
+            )}
+            <button
+              type="button"
+              className="goal-cancel-button"
+              onClick={onClose}
+              disabled={busy}
+            >
+              Скасувати
+            </button>
+            <button type="submit" className="goal-save-button" disabled={busy}>
+              {busy ? 'Зберігаємо…' : 'Зберегти'}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
+
+function DeleteTaskModal({
+  task,
+  busy,
+  onCancel,
+  onConfirm,
+}: {
+  task: ApiTask;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div
+      className="goal-modal-backdrop goal-delete-backdrop task-delete-backdrop"
+      onMouseDown={onCancel}
+    >
+      <section
+        className="goal-delete-modal task-delete-modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="task-delete-title"
+        aria-describedby="task-delete-description"
+        onMouseDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && !busy) onCancel();
+        }}
+      >
+        <span className="goal-delete-icon">
+          <Icon name="trash" />
+        </span>
+        <h2 id="task-delete-title">Видалити завдання?</h2>
+        <p id="task-delete-description">
+          Ви впевнені, що хочете видалити завдання «{task.title}»?
+          <br />
+          <strong>Цю дію буде неможливо скасувати.</strong>
+        </p>
+        <div className="goal-delete-actions">
+          <button
+            type="button"
+            className="goal-cancel-button"
+            onClick={onCancel}
+            disabled={busy}
+          >
+            Скасувати
+          </button>
+          <button
+            type="button"
+            className="goal-confirm-delete-button"
+            onClick={onConfirm}
+            disabled={busy}
+          >
+            {busy ? 'Видаляємо…' : 'Видалити'}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function GoalDetails({
   goal,
   category,
@@ -1027,6 +1298,12 @@ function GoalDetails({
   onEdit,
   onDelete,
   onAddTask,
+  onEditTask,
+  onDeleteTask,
+  onToggleTask,
+  busyTaskId,
+  taskMenuId,
+  onToggleTaskMenu,
 }: {
   goal: ApiGoal;
   category?: ApiCategory;
@@ -1034,6 +1311,12 @@ function GoalDetails({
   onEdit: () => void;
   onDelete: () => void;
   onAddTask: () => void;
+  onEditTask: (task: ApiTask) => void;
+  onDeleteTask: (task: ApiTask) => void;
+  onToggleTask: (task: ApiTask) => void;
+  busyTaskId: string;
+  taskMenuId: string;
+  onToggleTaskMenu: (taskId: string) => void;
 }) {
   const categoryStyle = getCategoryStyle(category);
   const { progress, status } = getGoalPresentation(goal);
@@ -1154,9 +1437,67 @@ function GoalDetails({
           </div>
           {goal.tasks && goal.tasks.length > 0 ? (
             <ul className="goal-related-task-list">
-              {goal.tasks.map((task) => (
-                <li key={task.id}>{task.title}</li>
-              ))}
+              {goal.tasks.map((task) => {
+                const completed = task.status === 'Completed';
+                return (
+                  <li className="goal-related-task" key={task.id}>
+                    <button
+                      type="button"
+                      className={`goal-task-checkbox${completed ? ' is-completed' : ''}`}
+                      role="checkbox"
+                      aria-checked={completed}
+                      aria-label={`${completed ? 'Позначити невиконаним' : 'Позначити виконаним'}: ${task.title}`}
+                      disabled={busyTaskId === task.id}
+                      onClick={() => onToggleTask(task)}
+                    >
+                      {completed && <Icon name="check" />}
+                    </button>
+                    <button
+                      type="button"
+                      className={`goal-task-title${completed ? ' is-completed' : ''}`}
+                      onClick={() => onEditTask(task)}
+                    >
+                      {task.title}
+                    </button>
+                    <span
+                      className={`goal-task-status${completed ? ' is-completed' : ''}`}
+                    >
+                      {completed ? 'Виконано' : 'Не виконано'}
+                    </span>
+                    <div className="goal-menu-wrap goal-task-menu-wrap">
+                      <button
+                        type="button"
+                        className="goal-menu-trigger goal-task-menu-trigger"
+                        aria-label={`Дії для завдання: ${task.title}`}
+                        aria-expanded={taskMenuId === task.id}
+                        onClick={() => onToggleTaskMenu(task.id)}
+                      >
+                        <span />
+                        <span />
+                        <span />
+                      </button>
+                      {taskMenuId === task.id && (
+                        <div className="goal-action-menu" role="menu">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => onEditTask(task)}
+                          >
+                            Редагувати
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => onDeleteTask(task)}
+                          >
+                            Видалити
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
             <div className="goal-related-empty">
@@ -1185,8 +1526,14 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
   const [editor, setEditor] = useState<GoalEditorState | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ApiGoal | null>(null);
   const [detailsGoal, setDetailsGoal] = useState<ApiGoal | null>(null);
+  const [taskEditor, setTaskEditor] = useState<TaskEditorState | null>(null);
+  const [taskDeleteTarget, setTaskDeleteTarget] = useState<ApiTask | null>(null);
+  const [taskMenuId, setTaskMenuId] = useState('');
   const [savingGoal, setSavingGoal] = useState(false);
   const [deletingGoal, setDeletingGoal] = useState(false);
+  const [savingTask, setSavingTask] = useState(false);
+  const [deletingTask, setDeletingTask] = useState(false);
+  const [busyTaskId, setBusyTaskId] = useState('');
 
   const loadGoals = useCallback(async () => {
     setLoading(true);
@@ -1218,6 +1565,44 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
   useEffect(() => {
     void Promise.resolve().then(loadGoals);
   }, [loadGoals]);
+
+  const detailsGoalId = detailsGoal?.id;
+
+  useEffect(() => {
+    if (!detailsGoalId) return;
+    let active = true;
+    void fetchTasks({ goalId: detailsGoalId })
+      .then(({ items }) => {
+        if (!active) return;
+        const tasks = items.filter((task) => task.goalId === detailsGoalId);
+        setGoals((current) =>
+          current.map((goal) =>
+            goal.id === detailsGoalId ? goalWithTasks(goal, tasks) : goal,
+          ),
+        );
+        setDetailsGoal((current) =>
+          current?.id === detailsGoalId
+            ? goalWithTasks(current, tasks)
+            : current,
+        );
+      })
+      .catch((requestError: unknown) => {
+        if (!active) return;
+        if (requestError instanceof ApiError && requestError.status === 404) {
+          return;
+        }
+        setErrorToast({
+          title: 'Помилка завантаження',
+          message: 'Не вдалося завантажити пов’язані завдання.',
+          ...(requestError instanceof Error && requestError.message
+            ? { detail: requestError.message }
+            : {}),
+        });
+      });
+    return () => {
+      active = false;
+    };
+  }, [detailsGoalId]);
 
   const activeCount = goals.filter(
     (goal) => getGoalPresentation(goal).status !== 'Completed',
@@ -1256,6 +1641,130 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
         ? { detail: requestError.message }
         : {}),
     });
+  }
+
+  function showTaskSaveError(requestError: unknown) {
+    setErrorToast({
+      title: 'Помилка збереження',
+      message: 'Не вдалося створити чи редагувати завдання',
+      ...(requestError instanceof Error && requestError.message
+        ? { detail: requestError.message }
+        : {}),
+    });
+  }
+
+  function showTaskDeleteError(requestError: unknown) {
+    setErrorToast({
+      title: 'Помилка видалення',
+      message: 'Не вдалося видалити завдання. Спробуйте ще раз.',
+      ...(requestError instanceof Error && requestError.message
+        ? { detail: requestError.message }
+        : {}),
+    });
+  }
+
+  function updateTaskInGoalLists(task: ApiTask, previousGoalId: string | null) {
+    const updateGoalTasks = (goal: ApiGoal): ApiGoal => {
+      if (goal.id !== previousGoalId && goal.id !== task.goalId) return goal;
+      let tasks = goal.tasks ?? [];
+      if (goal.id === previousGoalId && previousGoalId !== task.goalId) {
+        tasks = tasks.filter((existingTask) => existingTask.id !== task.id);
+      }
+      if (goal.id === task.goalId) {
+        const exists = tasks.some((existingTask) => existingTask.id === task.id);
+        tasks = exists
+          ? tasks.map((existingTask) =>
+              existingTask.id === task.id ? task : existingTask,
+            )
+          : [...tasks, task];
+      }
+      return goalWithTasks(goal, tasks);
+    };
+    setGoals((current) => current.map(updateGoalTasks));
+    setDetailsGoal((current) => (current ? updateGoalTasks(current) : current));
+  }
+
+  function removeTaskFromGoalLists(task: ApiTask) {
+    const updateGoalTasks = (goal: ApiGoal): ApiGoal => {
+      if (goal.id !== task.goalId) return goal;
+      return goalWithTasks(
+        goal,
+        (goal.tasks ?? []).filter((existingTask) => existingTask.id !== task.id),
+      );
+    };
+    setGoals((current) => current.map(updateGoalTasks));
+    setDetailsGoal((current) => (current ? updateGoalTasks(current) : current));
+  }
+
+  async function saveTask(details: CreateTaskDetails) {
+    if (savingTask || !taskEditor) return;
+    setSavingTask(true);
+    setErrorToast(null);
+    try {
+      let savedTask: ApiTask;
+      let previousGoalId: string | null = null;
+      if (taskEditor.mode === 'edit') {
+        previousGoalId = taskEditor.task.goalId;
+        savedTask = await updateTask(taskEditor.task.id, details);
+      } else {
+        savedTask = await createTask(details);
+      }
+      updateTaskInGoalLists(savedTask, previousGoalId);
+      setTaskEditor(null);
+      setTaskMenuId('');
+    } catch (requestError) {
+      showTaskSaveError(requestError);
+    } finally {
+      setSavingTask(false);
+    }
+  }
+
+  async function toggleTaskCompletion(task: ApiTask) {
+    if (busyTaskId) return;
+    const status: TaskStatus =
+      task.status === 'Completed' ? 'Active' : 'Completed';
+    const updatedTask: ApiTask = {
+      ...task,
+      status,
+      progress: status === 'Completed' ? 100 : 0,
+      completedAt: status === 'Completed' ? new Date().toISOString() : null,
+    };
+    setBusyTaskId(task.id);
+    updateTaskInGoalLists(updatedTask, task.goalId);
+    try {
+      const savedTask = await updateTask(task.id, {
+        title: task.title,
+        description: task.description,
+        goalId: task.goalId,
+        categoryId: task.categoryId,
+        deadline: task.deadline,
+        status,
+        progress: updatedTask.progress,
+      });
+      updateTaskInGoalLists(savedTask, task.goalId);
+    } catch (requestError) {
+      updateTaskInGoalLists(task, task.goalId);
+      showTaskSaveError(requestError);
+    } finally {
+      setBusyTaskId('');
+    }
+  }
+
+  async function confirmDeleteTask() {
+    if (!taskDeleteTarget || deletingTask) return;
+    setDeletingTask(true);
+    setErrorToast(null);
+    try {
+      await deleteTask(taskDeleteTarget.id);
+      removeTaskFromGoalLists(taskDeleteTarget);
+      setTaskDeleteTarget(null);
+      setTaskEditor(null);
+      setTaskMenuId('');
+    } catch (requestError) {
+      showTaskDeleteError(requestError);
+    } finally {
+      setDeletingTask(false);
+    }
   }
 
   async function saveGoal(details: CreateGoalDetails) {
@@ -1353,7 +1862,23 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
               onBack={() => setDetailsGoal(null)}
               onEdit={() => setEditor({ mode: 'edit', goal: detailsGoal })}
               onDelete={() => setDeleteTarget(detailsGoal)}
-              onAddTask={() => onNavigate?.('planner')}
+              onAddTask={() =>
+                setTaskEditor({ mode: 'create', goalId: detailsGoal.id })
+              }
+              onEditTask={(task) => {
+                setTaskMenuId('');
+                setTaskEditor({ mode: 'edit', task });
+              }}
+              onDeleteTask={(task) => {
+                setTaskMenuId('');
+                setTaskDeleteTarget(task);
+              }}
+              onToggleTask={(task) => void toggleTaskCompletion(task)}
+              busyTaskId={busyTaskId}
+              taskMenuId={taskMenuId}
+              onToggleTaskMenu={(taskId) =>
+                setTaskMenuId((current) => (current === taskId ? '' : taskId))
+              }
             />
           ) : (
             <>
@@ -1614,6 +2139,40 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
             if (!deletingGoal) setDeleteTarget(null);
           }}
           onConfirm={() => void confirmDeleteGoal()}
+        />
+      )}
+
+      {taskEditor && detailsGoal && (
+        <TaskEditorModal
+          key={
+            taskEditor.mode === 'edit'
+              ? `edit-task-${taskEditor.task.id}`
+              : `create-task-${taskEditor.goalId}`
+          }
+          mode={taskEditor.mode}
+          task={taskEditor.mode === 'edit' ? taskEditor.task : null}
+          currentGoal={detailsGoal}
+          goals={goals}
+          busy={savingTask}
+          onClose={() => {
+            if (!savingTask) setTaskEditor(null);
+          }}
+          onSave={saveTask}
+          onRequestDelete={() => {
+            if (taskEditor.mode === 'edit') {
+              setTaskDeleteTarget(taskEditor.task);
+            }
+          }}
+        />
+      )}
+      {taskDeleteTarget && (
+        <DeleteTaskModal
+          task={taskDeleteTarget}
+          busy={deletingTask}
+          onCancel={() => {
+            if (!deletingTask) setTaskDeleteTarget(null);
+          }}
+          onConfirm={() => void confirmDeleteTask()}
         />
       )}
 
