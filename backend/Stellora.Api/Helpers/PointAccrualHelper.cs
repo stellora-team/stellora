@@ -7,6 +7,8 @@ namespace Stellora.Api.Helpers;
 
 public static class PointAccrualHelper
 {
+    private const int TaskCompletionPoints = 10;
+    private const int GoalCompletionPoints = 50;
     public static async Task<bool> TryAwardAsync(
         AppDbContext dbContext,
         Guid userId,
@@ -114,10 +116,78 @@ public static class PointAccrualHelper
             goal.UserId,
             PointEventType.GoalCompleted,
             goal.Id,
-            points: 50,
+            points: GoalCompletionPoints,
             categoryId: goal.CategoryId,
             description: description,
             cancellationToken: cancellationToken);
+    }
+
+
+    public static async Task SyncTaskRewardAsync(
+        AppDbContext dbContext,
+        TaskItem task,
+        CancellationToken cancellationToken)
+    {
+        if (dbContext.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException(
+                "Task reward synchronization requires a transaction.");
+        }
+
+        if (task.Status != TaskItemStatus.Completed)
+        {
+            await RevokeTaskRewardAsync(
+                dbContext,
+                task.UserId,
+                task.Id,
+                cancellationToken);
+
+            return;
+        }
+
+        var description = $"Task completed: {task.Title}";
+
+        var updatedCount = await dbContext.PointAccruals
+            .Where(accrual =>
+                accrual.UserId == task.UserId &&
+                accrual.EventType == PointEventType.TaskCompleted &&
+                accrual.ReferenceId == task.Id)
+            .ExecuteUpdateAsync(
+                setters => setters
+                    .SetProperty(
+                        accrual => accrual.CategoryId,
+                        (int?)task.CategoryId)
+                    .SetProperty(
+                        accrual => accrual.Description,
+                        description),
+                cancellationToken);
+
+        if (updatedCount > 0)
+            return;
+
+        await TryAwardAsync(
+            dbContext,
+            task.UserId,
+            PointEventType.TaskCompleted,
+            task.Id,
+            points: TaskCompletionPoints,
+            categoryId: task.CategoryId,
+            description: description,
+            cancellationToken: cancellationToken);
+    }
+
+    public static async Task RevokeTaskRewardAsync(
+        AppDbContext dbContext,
+        Guid userId,
+        Guid taskId,
+        CancellationToken cancellationToken)
+    {
+        await dbContext.PointAccruals
+            .Where(accrual =>
+                accrual.UserId == userId &&
+                accrual.EventType == PointEventType.TaskCompleted &&
+                accrual.ReferenceId == taskId)
+            .ExecuteDeleteAsync(cancellationToken);
     }
 
 

@@ -231,6 +231,11 @@ public sealed class TasksController : ControllerBase
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
 
+            await PointAccrualHelper.SyncTaskRewardAsync(
+                _dbContext,
+                task,
+                cancellationToken);
+
             await _goalProgressService.RecalculateAffectedAsync(
                 userId,
                 cancellationToken,
@@ -310,6 +315,11 @@ public sealed class TasksController : ControllerBase
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
+        await PointAccrualHelper.SyncTaskRewardAsync(
+            _dbContext,
+            task,
+            cancellationToken);
+
         await _goalProgressService.RecalculateAffectedAsync(
             userId, cancellationToken, task.GoalId);
 
@@ -355,6 +365,12 @@ public sealed class TasksController : ControllerBase
         _dbContext.Tasks.Remove(task);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        await PointAccrualHelper.RevokeTaskRewardAsync(
+            _dbContext,
+            userId,
+            task.Id,
+            cancellationToken);
 
         await _goalProgressService.RecalculateAffectedAsync(
             userId, cancellationToken, goalId);
