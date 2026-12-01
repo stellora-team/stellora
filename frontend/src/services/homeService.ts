@@ -94,3 +94,249 @@ export async function deleteHabit(id: string): Promise<void> {
     method: 'DELETE',
   });
 }
+
+export async function setHabitCompletedToday(
+  id: string,
+  completed: boolean,
+): Promise<void> {
+  await authenticatedRequest<void>(
+    `/api/habits/${encodeURIComponent(id)}/completions/today`,
+    { method: completed ? 'PUT' : 'DELETE' },
+  );
+}
+
+export interface CalendarActivity {
+  id: string;
+  type: 'Task' | 'Goal' | 'HabitCompletion' | 'FocusSession' | 'MoodEntry' | 'MemoryEntry' | 'Reminder';
+  title: string;
+  timestamp: string;
+  status?: string;
+  categoryId?: string;
+  relatedId?: string;
+}
+
+export interface CalendarResponse {
+  userId: string;
+  selectedPeriod: {
+    startDate: string;
+    endDate: string;
+  };
+  datedActivities: Record<string, CalendarActivity[]>;
+}
+
+export type GoalStatus = 'Created' | 'Active' | 'ProgressUpdated' | 'Completed';
+
+export interface ApiGoal {
+  id: string;
+  categoryId: number;
+  title: string;
+  description: string | null;
+  deadlineUtc: string;
+  status?: GoalStatus | null;
+  progress?: number | null;
+  tasks?: ApiTask[];
+  completedAtUtc: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export function getGoalProgressFromTasks(tasks: ApiTask[]): number {
+  if (tasks.length === 0) return 0;
+  return Math.round(
+    (tasks.filter((task) => task.status === 'Completed').length / tasks.length) *
+      100,
+  );
+}
+
+export interface GoalPageResponse {
+  items: ApiGoal[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+export interface GetGoalsParams {
+  page?: number;
+  pageSize?: number;
+  status?: GoalStatus;
+  categoryId?: number | string;
+}
+
+export interface CreateGoalDetails {
+  title: string;
+  description?: string | null;
+  categoryId: number | string;
+  deadlineUtc: string;
+}
+
+export interface UpdateGoalDetails {
+  title: string;
+  description?: string | null;
+  categoryId: number | string;
+  deadlineUtc: string;
+  status?: GoalStatus;
+  progress?: number;
+}
+
+export async function fetchGoals(
+  params: GetGoalsParams = {},
+): Promise<GoalPageResponse> {
+  const searchParams = new URLSearchParams();
+
+  if (params.page !== undefined) {
+    searchParams.set('page', String(params.page));
+  }
+  if (params.pageSize !== undefined) {
+    searchParams.set('pageSize', String(params.pageSize));
+  }
+  if (params.status !== undefined) {
+    searchParams.set('status', params.status);
+  }
+  if (params.categoryId !== undefined) {
+    searchParams.set('categoryId', String(params.categoryId));
+  }
+
+  const query = searchParams.toString();
+  const path = query ? `/api/goals?${query}` : '/api/goals';
+
+  return authenticatedRequest<GoalPageResponse>(path);
+}
+
+export async function fetchAllGoals(
+  params: Omit<GetGoalsParams, 'page'> = {},
+): Promise<GoalPageResponse> {
+  const pageSize = Math.max(1, Math.min(Math.floor(params.pageSize ?? 100), 100));
+  const firstPage = await fetchGoals({ ...params, page: 1, pageSize });
+  const pageCount = Math.ceil(firstPage.totalCount / pageSize);
+
+  if (pageCount <= 1) {
+    return firstPage;
+  }
+
+  const remainingPages = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, index) =>
+      fetchGoals({ ...params, page: index + 2, pageSize }),
+    ),
+  );
+
+  return {
+    ...firstPage,
+    items: [firstPage, ...remainingPages].flatMap((page) => page.items),
+  };
+}
+
+export async function fetchGoalById(id: string): Promise<ApiGoal> {
+  return authenticatedRequest<ApiGoal>(`/api/goals/${encodeURIComponent(id)}`);
+}
+
+export async function createGoal(details: CreateGoalDetails): Promise<ApiGoal> {
+  return authenticatedRequest<ApiGoal>('/api/goals', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: details.title,
+      description: details.description ?? null,
+      categoryId: Number(details.categoryId),
+      deadlineUtc: details.deadlineUtc,
+    }),
+  });
+}
+
+export async function updateGoal(
+  id: string,
+  details: UpdateGoalDetails,
+): Promise<ApiGoal> {
+  return authenticatedRequest<ApiGoal>(`/api/goals/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      title: details.title,
+      description: details.description ?? null,
+      categoryId: Number(details.categoryId),
+      deadlineUtc: details.deadlineUtc,
+      ...(details.status !== undefined ? { status: details.status } : {}),
+      ...(details.progress !== undefined ? { progress: details.progress } : {}),
+    }),
+  });
+}
+
+export async function deleteGoal(id: string): Promise<void> {
+  await authenticatedRequest<void>(`/api/goals/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+// --- Personal Cosmos & Constellations (US-20 / S3-T118) ---
+
+export interface StarCoordinate {
+  x: number;
+  y: number;
+}
+
+export type StarLine = [number, number];
+
+export type ConstellationStatus = 'Locked' | 'Unlocked' | 'Completed';
+
+export interface Constellation {
+  id: number;
+  categoryId: number;
+  code: string;
+  name: string;
+  sortOrder: number;
+  starCount: number;
+  starCoordinates: string;
+  starLines: string;
+}
+
+export interface CosmosConstellation {
+  id: string;
+  cosmosId: string;
+  constellationId: number;
+  progressValue: number;
+  visualState: string;
+  status: ConstellationStatus;
+}
+
+export interface PersonalCosmos {
+  id: string;
+  userId: string;
+  constellations: CosmosConstellation[];
+  progressData: string;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export function parseStarCoordinates(rawJson: string): StarCoordinate[] {
+  try {
+    const parsed: unknown = JSON.parse(rawJson);
+    return Array.isArray(parsed) ? (parsed as StarCoordinate[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function parseStarLines(rawJson: string): StarLine[] {
+  try {
+    const parsed: unknown = JSON.parse(rawJson);
+    return Array.isArray(parsed) ? (parsed as StarLine[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+// --- Points Ledger (US-21 / S3-T125) ---
+
+export type PointEventType =
+  | 'TaskCompleted'
+  | 'GoalCompleted'
+  | 'HabitCompleted'
+  | 'MoodRecorded';
+
+export interface ApiPointAccrual {
+  id: string;
+  userId: string;
+  categoryId: number | null;
+  eventType: PointEventType;
+  referenceId: string;
+  points: number;
+  description: string | null;
+  createdAtUtc: string;
+}
