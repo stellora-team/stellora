@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Stellora.Api.Contracts.Statistics;
 using Stellora.Api.Data;
+using Stellora.Api.Services;
 
 namespace Stellora.Api.Controllers;
 
@@ -14,12 +15,156 @@ namespace Stellora.Api.Controllers;
 public sealed class StatisticsController : ControllerBase
 {
     private readonly AppDbContext _dbContext;
+    private readonly StatisticsService _statisticsService;
 
-    public StatisticsController(AppDbContext dbContext)
+    public StatisticsController(
+        AppDbContext dbContext,
+        StatisticsService statisticsService)
     {
         _dbContext = dbContext;
+        _statisticsService = statisticsService;
+    }
+[HttpGet("tasks")]
+public Task<IActionResult> GetTasks(
+    [FromQuery, Required] DateOnly? from,
+    [FromQuery, Required] DateOnly? to,
+    CancellationToken cancellationToken,
+    [FromQuery, Range(1, int.MaxValue)] int? categoryId = null)
+{
+    return ExecuteStatisticsAsync(
+        from!.Value,
+        to!.Value,
+        categoryId,
+        _statisticsService.GetTasksAsync,
+        cancellationToken);
+}
+
+[HttpGet("goals")]
+public Task<IActionResult> GetGoals(
+    [FromQuery, Required] DateOnly? from,
+    [FromQuery, Required] DateOnly? to,
+    CancellationToken cancellationToken,
+    [FromQuery, Range(1, int.MaxValue)] int? categoryId = null)
+{
+    return ExecuteStatisticsAsync(
+        from!.Value,
+        to!.Value,
+        categoryId,
+        _statisticsService.GetGoalsAsync,
+        cancellationToken);
+}
+
+[HttpGet("points")]
+public Task<IActionResult> GetPoints(
+    [FromQuery, Required] DateOnly? from,
+    [FromQuery, Required] DateOnly? to,
+    CancellationToken cancellationToken,
+    [FromQuery, Range(1, int.MaxValue)] int? categoryId = null)
+{
+    return ExecuteStatisticsAsync(
+        from!.Value,
+        to!.Value,
+        categoryId,
+        _statisticsService.GetPointsAsync,
+        cancellationToken);
+}
+
+[HttpGet("overview")]
+public Task<IActionResult> GetOverview(
+    [FromQuery, Required] DateOnly? from,
+    [FromQuery, Required] DateOnly? to,
+    CancellationToken cancellationToken,
+    [FromQuery, Range(1, int.MaxValue)] int? categoryId = null)
+{
+    return ExecuteStatisticsAsync(
+        from!.Value,
+        to!.Value,
+        categoryId,
+        _statisticsService.GetOverviewAsync,
+        cancellationToken);
+}
+
+private async Task<IActionResult> ExecuteStatisticsAsync<T>(
+    DateOnly from,
+    DateOnly to,
+    int? categoryId,
+    Func<Guid, DateOnly, DateOnly, TimeZoneInfo,
+        int?, CancellationToken, Task<T>> handler,
+    CancellationToken cancellationToken)
+{
+    if (!Guid.TryParse(
+            User.FindFirst("sub")?.Value,
+            out var userId))
+    {
+        return Unauthorized();
     }
 
+    if (from > to)
+    {
+        ModelState.AddModelError(
+            nameof(to),
+            "End date must be on or after start date.");
+
+        return ValidationProblem(ModelState);
+    }
+
+    if (to.DayNumber - from.DayNumber + 1 > 366)
+    {
+        ModelState.AddModelError(
+            nameof(to),
+            "The requested period must not exceed 366 days.");
+
+        return ValidationProblem(ModelState);
+    }
+
+    if (from.Year < 1900 || to.Year > 9998)
+    {
+        ModelState.AddModelError(
+            nameof(from),
+            "The requested dates are outside the supported range.");
+
+        return ValidationProblem(ModelState);
+    }
+
+    var timeZoneId = await _dbContext.Users
+        .AsNoTracking()
+        .Where(user => user.Id == userId)
+        .Select(user => user.TimeZone)
+        .SingleOrDefaultAsync(cancellationToken);
+
+    if (timeZoneId is null)
+        return Unauthorized();
+
+    if (categoryId.HasValue)
+    {
+        var exists = await _dbContext.Categories
+            .AnyAsync(
+                category => category.Id == categoryId.Value,
+                cancellationToken);
+
+        if (!exists)
+        {
+            ModelState.AddModelError(
+                nameof(categoryId),
+                "Category does not exist.");
+
+            return ValidationProblem(ModelState);
+        }
+    }
+
+    var timeZone = TimeZoneInfo.FindSystemTimeZoneById(
+        timeZoneId);
+
+    var result = await handler(
+        userId,
+        from,
+        to,
+        timeZone,
+        categoryId,
+        cancellationToken);
+
+    return Ok(result);
+}
     [HttpGet("habits")]
     public async Task<ActionResult<HabitStatisticsResponse>> GetHabits(
         [FromQuery, Required] DateOnly? from,

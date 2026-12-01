@@ -23,6 +23,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddScoped<GoalProgressService>();
 
+builder.Services.AddScoped<StatisticsService>();
+
 builder.Services.AddControllers();
 
 builder.Services.AddSwaggerGen(options =>
