@@ -57,11 +57,11 @@ export interface ScheduledTask extends ScheduledTaskInput {
   description: string | null;
 }
 
-interface TaskPageResponse {
+export interface TaskPageResponse {
   items: ApiTask[];
-  page: number;
-  pageSize: number;
-  totalCount: number;
+  page?: number;
+  pageSize?: number;
+  totalCount?: number;
 }
 
 const TASK_MIGRATION_KEY_PREFIX = 'stellora:task-migration:v1:';
@@ -281,7 +281,9 @@ export async function fetchAllTasks(): Promise<ApiTask[]> {
   const firstPage = await authenticatedRequest<TaskPageResponse>(
     `/api/tasks?page=1&pageSize=${pageSize}`,
   );
-  const pageCount = Math.ceil(firstPage.totalCount / pageSize);
+  const pageCount = Math.ceil(
+    (firstPage.totalCount ?? firstPage.items.length) / pageSize,
+  );
   if (pageCount <= 1) return firstPage.items ?? [];
 
   const remainingPages = await Promise.all(
@@ -544,6 +546,49 @@ export function loadCalendar(from: string, to: string): Promise<CalendarResponse
 }
 
 export type GoalStatus = 'Created' | 'Active' | 'ProgressUpdated' | 'Completed';
+
+export async function fetchTasks(params: {
+  goalId?: string;
+} = {}): Promise<TaskPageResponse> {
+  const pageSize = 100;
+  const fetchPage = (page: number) => {
+    const searchParams = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    if (params.goalId) searchParams.set('goalId', params.goalId);
+    return authenticatedRequest<TaskPageResponse | ApiTask[]>(
+      `/api/tasks?${searchParams}`,
+    );
+  };
+
+  const firstPage = await fetchPage(1);
+  if (Array.isArray(firstPage)) {
+    return { items: firstPage, totalCount: firstPage.length };
+  }
+
+  const pageCount = Math.ceil(
+    (firstPage.totalCount ?? firstPage.items.length) / pageSize,
+  );
+  if (pageCount <= 1) return firstPage;
+
+  const remainingPages = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, index) =>
+      fetchPage(index + 2),
+    ),
+  );
+  return {
+    items: [
+      ...firstPage.items,
+      ...remainingPages.flatMap((page) =>
+        Array.isArray(page) ? page : page.items,
+      ),
+    ],
+    page: 1,
+    pageSize,
+    totalCount: firstPage.totalCount,
+  };
+}
 
 export interface ApiGoal {
   id: string;
