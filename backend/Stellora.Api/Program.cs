@@ -27,6 +27,8 @@ builder.Services.AddScoped<StatisticsService>();
 
 builder.Services.AddControllers();
 
+builder.Services.AddScoped<CosmosService>();
+
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo
