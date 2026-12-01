@@ -1,10 +1,11 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Stellora.Api.Contracts.Calendar;
 using Stellora.Api.Data;
 using Stellora.Api.Helpers;
+using Stellora.Api.Models;
 
 namespace Stellora.Api.Controllers;
 
@@ -56,6 +57,15 @@ public sealed class CalendarController : ControllerBase
             return ValidationProblem(ModelState);
         }
 
+        if (start.Year < 1900 || end.Year > 9998)
+        {
+            ModelState.AddModelError(
+                nameof(from),
+                "The requested dates are outside the supported range.");
+
+            return ValidationProblem(ModelState);
+        }
+        
         var timeZoneId = await _dbContext.Users
             .AsNoTracking()
             .Where(user => user.Id == userId)
@@ -118,6 +128,66 @@ public sealed class CalendarController : ControllerBase
             })
             .ToList();
 
+        var rangeStartUtc = TimeZoneInfo.ConvertTimeToUtc(
+            start.ToDateTime(TimeOnly.MinValue),
+            timeZone);
+
+        var rangeEndUtc = TimeZoneInfo.ConvertTimeToUtc(
+            end.AddDays(1).ToDateTime(TimeOnly.MinValue),
+            timeZone);
+
+        var tasks = await _dbContext.Tasks
+            .AsNoTracking()
+            .Where(task =>
+                task.UserId == userId &&
+                task.DeadlineUtc.HasValue &&
+                task.DeadlineUtc.Value >= rangeStartUtc &&
+                task.DeadlineUtc.Value < rangeEndUtc)
+            .OrderBy(task => task.DeadlineUtc)
+            .ThenBy(task => task.Id)
+            .Select(task => new
+            {
+                task.Id,
+                task.Title,
+                task.CategoryId,
+                task.GoalId,
+                task.DeadlineUtc,
+                task.Status,
+                task.Progress
+            })
+            .ToListAsync(cancellationToken);
+
+        var goals = await _dbContext.Goals
+            .AsNoTracking()
+            .Where(goal =>
+                goal.UserId == userId &&
+                goal.DeadlineUtc >= rangeStartUtc &&
+                goal.DeadlineUtc < rangeEndUtc)
+            .OrderBy(goal => goal.DeadlineUtc)
+            .ThenBy(goal => goal.Id)
+            .Select(goal => new
+            {
+                goal.Id,
+                goal.Title,
+                goal.CategoryId,
+                goal.DeadlineUtc,
+                goal.Status,
+                goal.Progress
+            })
+            .ToListAsync(cancellationToken);
+
+        var tasksByDate = tasks.ToLookup(
+            task => DateOnly.FromDateTime(
+                TimeZoneInfo.ConvertTimeFromUtc(
+                    task.DeadlineUtc!.Value,
+                    timeZone)));
+
+        var goalsByDate = goals.ToLookup(
+            goal => DateOnly.FromDateTime(
+                TimeZoneInfo.ConvertTimeFromUtc(
+                    goal.DeadlineUtc,
+                    timeZone)));
+
         var days = new List<CalendarDayResponse>(dayCount);
 
         for (var offset = 0; offset < dayCount; offset++)
@@ -148,7 +218,34 @@ public sealed class CalendarController : ControllerBase
                     isCompleted));
             }
 
-            days.Add(new CalendarDayResponse(date, items));
+            var taskItems = tasksByDate[date]
+                .Select(task => new CalendarTaskResponse(
+                    task.Id,
+                    task.Title,
+                    task.CategoryId,
+                    task.GoalId,
+                    task.DeadlineUtc!.Value,
+                    task.Status.ToString(),
+                    task.Progress,
+                    task.Status == TaskItemStatus.Completed))
+                .ToList();
+
+            var goalItems = goalsByDate[date]
+                .Select(goal => new CalendarGoalResponse(
+                    goal.Id,
+                    goal.Title,
+                    goal.CategoryId,
+                    goal.DeadlineUtc,
+                    goal.Status.ToString(),
+                    goal.Progress,
+                    goal.Status == GoalStatus.Completed))
+                .ToList();
+
+            days.Add(new CalendarDayResponse(
+                date,
+                items,
+                taskItems,
+                goalItems));
         }
 
         return Ok(new CalendarResponse(
