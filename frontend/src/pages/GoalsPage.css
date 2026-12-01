@@ -421,11 +421,25 @@
 }
 
 .goal-status-badge {
+  border: 1px solid transparent;
   background: rgba(189, 110, 251, 0.1);
   color: #c390f5;
 }
 
+.goal-status-badge.is-created {
+  border-color: rgba(164, 164, 178, 0.38);
+  background: rgba(148, 148, 162, 0.12);
+  color: #b7b6c3;
+}
+
+.goal-status-badge.is-in-progress {
+  border-color: rgba(229, 153, 43, 0.36);
+  background: rgba(136, 73, 4, 0.3);
+  color: #ffb82e;
+}
+
 .goal-status-badge.is-completed {
+  border-color: rgba(37, 210, 147, 0.32);
   background: rgba(37, 210, 147, 0.12);
   color: #38d99f;
 }
@@ -664,14 +678,23 @@
 .goal-details-heading .goal-status-badge {
   min-height: 30px;
   padding: 5px 12px;
-  border: 1px solid rgba(229, 153, 43, 0.3);
-  background: rgba(136, 73, 4, 0.44);
-  color: #ffb82e;
   font-size: 13px;
 }
 
+.goal-details-heading .goal-status-badge.is-created {
+  border-color: rgba(164, 164, 178, 0.48);
+  background: rgba(100, 100, 115, 0.46);
+  color: #c4c3ce;
+}
+
+.goal-details-heading .goal-status-badge.is-in-progress {
+  border-color: rgba(229, 153, 43, 0.42);
+  background: rgba(136, 73, 4, 0.44);
+  color: #ffb82e;
+}
+
 .goal-details-heading .goal-status-badge.is-completed {
-  border-color: rgba(37, 210, 147, 0.25);
+  border-color: rgba(37, 210, 147, 0.4);
   background: rgba(24, 97, 70, 0.6);
   color: #25d293;
 }
@@ -746,7 +769,14 @@
 .goal-details-panels {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-rows: 150px 255px;
   gap: 14px;
+}
+
+.goal-details-panels > .goal-details-panel:first-child {
+  grid-column: 1;
+  grid-row: 1;
+  min-height: 150px;
 }
 
 .goal-details-panel {
@@ -775,29 +805,31 @@
 }
 
 .goal-details-progress-panel {
+  grid-column: 1;
+  grid-row: 2;
   min-height: 200px;
 }
 
 .goal-details-progress-content {
   display: flex;
   align-items: center;
-  gap: 20px;
-  min-height: 132px;
+  gap: 28px;
+  min-height: 170px;
 }
 
 .goal-details-progress-ring {
   display: grid;
-  flex: 0 0 114px;
-  width: 114px;
-  height: 114px;
+  flex: 0 0 142px;
+  width: 142px;
+  height: 142px;
   place-items: center;
   border-radius: 50%;
 }
 
 .goal-details-progress-ring > span {
   display: grid;
-  width: 84px;
-  height: 84px;
+  width: 112px;
+  height: 112px;
   place-items: center;
   border-radius: 50%;
   background: #17112f;
@@ -807,9 +839,97 @@
 }
 
 .goal-details-progress-content p {
-  max-width: 200px;
-  padding-left: 18px;
+  max-width: 250px;
+  padding-left: 22px;
   border-left: 1px solid #76528f;
+}
+
+.goal-details-related-panel {
+  display: flex;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  flex-direction: column;
+  min-height: 419px;
+}
+
+.goal-details-related-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.goal-details-related-heading h2 {
+  margin: 0;
+}
+
+.goal-related-add-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #a66be3;
+  border-radius: 8px;
+  background: rgba(20, 13, 39, 0.62);
+  color: #f2eaff;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.goal-related-add-button:hover {
+  background: rgba(133, 67, 196, 0.28);
+}
+
+.goal-related-add-button svg {
+  width: 17px;
+  height: 17px;
+}
+
+.goal-related-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  text-align: center;
+}
+
+.goal-related-empty-art {
+  width: min(100%, 320px);
+  height: 170px;
+  margin: 0 0 4px;
+}
+
+.goal-related-empty h3 {
+  margin: 0 0 8px;
+  color: #f5efff;
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+.goal-related-empty p {
+  max-width: 370px;
+  color: #a99dbb;
+}
+
+.goal-related-task-list {
+  display: grid;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goal-related-task-list li {
+  padding: 11px 12px;
+  border: 1px solid #3b2865;
+  border-radius: 8px;
+  background: rgba(18, 14, 42, 0.6);
+  color: #e6deef;
 }
 
 .goals-feedback,
@@ -1571,6 +1691,18 @@
 
   .goal-details-panels {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .goal-details-panels > .goal-details-panel:first-child,
+  .goal-details-progress-panel,
+  .goal-details-related-panel {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .goal-details-related-panel {
+    min-height: 340px;
   }
 
   .goals-sidebar {

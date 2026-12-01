@@ -155,11 +155,20 @@ export interface ApiGoal {
   title: string;
   description: string | null;
   deadlineUtc: string;
-  status: GoalStatus;
-  progress: number;
+  status?: GoalStatus | null;
+  progress?: number | null;
+  tasks?: ApiTask[];
   completedAtUtc: string | null;
   createdAtUtc: string;
   updatedAtUtc: string | null;
+}
+
+export function getGoalProgressFromTasks(tasks: ApiTask[]): number {
+  if (tasks.length === 0) return 0;
+  return Math.round(
+    (tasks.filter((task) => task.status === 'Completed').length / tasks.length) *
+      100,
+  );
 }
 
 export interface GoalPageResponse {

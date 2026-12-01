@@ -7,6 +7,7 @@ import {
   createGoal,
   deleteGoal,
   fetchAllGoals,
+  getGoalProgressFromTasks,
   updateGoal,
   type ApiCategory,
   type ApiGoal,
@@ -41,6 +42,7 @@ type IconName =
   | 'daily'
   | 'user'
   | 'target'
+  | 'created'
   | 'active'
   | 'completed'
   | 'calendar'
@@ -168,10 +170,10 @@ const CATEGORY_MATCHES: Record<CategoryKey, string[]> = {
 };
 
 const STATUS_LABELS: Record<GoalStatus, string> = {
-  Created: 'Нова',
-  Active: 'Активна',
+  Created: 'Створено',
+  Active: 'У процесі',
   ProgressUpdated: 'У процесі',
-  Completed: 'Завершена',
+  Completed: 'Завершено',
 };
 
 const NAV_ITEMS: { id: NavId; label: string; icon: IconName }[] = [
@@ -287,6 +289,7 @@ const ICONS: Record<IconName, ReactNode> = {
       <circle cx="12" cy="12" r="1.5" fill="currentColor" />
     </>
   ),
+  created: <circle cx="12" cy="12" r="8" />,
   active: <path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none" />,
   completed: <path d="m5 12 4 4L19 6" />,
   calendar: (
@@ -537,7 +540,48 @@ function statusLabel(status: GoalStatus): string {
   return STATUS_LABELS[status];
 }
 
-function isGoalStatus(value: string): value is GoalStatus {
+function getGoalPresentation(goal: ApiGoal): {
+  progress: number;
+  status: GoalStatus;
+} {
+  const apiProgress =
+    typeof goal.progress === 'number' && Number.isFinite(goal.progress)
+      ? goal.progress
+      : undefined;
+  const hasApiProgress = apiProgress !== undefined;
+  const hasRelatedTasks = Array.isArray(goal.tasks);
+  const progress = Math.max(
+    0,
+    Math.min(
+      100,
+      apiProgress ?? getGoalProgressFromTasks(goal.tasks ?? []),
+    ),
+  );
+  const status =
+    hasApiProgress || hasRelatedTasks
+      ? progress === 0
+        ? 'Created'
+        : progress === 100
+          ? 'Completed'
+          : 'ProgressUpdated'
+      : isGoalStatus(goal.status)
+        ? goal.status
+        : progress === 100
+          ? 'Completed'
+          : progress === 0
+            ? 'Created'
+            : 'ProgressUpdated';
+
+  return { progress, status };
+}
+
+function statusModifier(status: GoalStatus): string {
+  if (status === 'Created') return 'is-created';
+  if (status === 'Completed') return 'is-completed';
+  return 'is-in-progress';
+}
+
+function isGoalStatus(value: unknown): value is GoalStatus {
   return (
     value === 'Created' ||
     value === 'Active' ||
@@ -983,17 +1027,24 @@ function GoalDetails({
   onBack,
   onEdit,
   onDelete,
+  onAddTask,
 }: {
   goal: ApiGoal;
   category?: ApiCategory;
   onBack: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onAddTask: () => void;
 }) {
   const categoryStyle = getCategoryStyle(category);
-  const progress = Math.max(0, Math.min(100, goal.progress));
+  const { progress, status } = getGoalPresentation(goal);
   const progressStyle: CSSProperties = {
-    background: `conic-gradient(#c54be7 ${progress}%, #302748 0)`,
+    background:
+      progress === 100
+        ? '#20d190'
+        : progress === 0
+          ? '#302748'
+          : `conic-gradient(from -90deg, #a23cf2 0%, #d843dc ${progress}%, #302748 ${progress}% 100%)`,
   };
   const longDeadline = new Date(goal.deadlineUtc).toLocaleDateString('uk-UA', {
     day: 'numeric',
@@ -1026,9 +1077,17 @@ function GoalDetails({
         </span>
         <div className="goal-details-heading">
           <h1>{goal.title}</h1>
-          <span className={`goal-status-badge${goal.status === 'Completed' ? ' is-completed' : ''}`}>
-            <Icon name={goal.status === 'Completed' ? 'completed' : 'active'} />
-            {statusLabel(goal.status)}
+          <span className={`goal-status-badge ${statusModifier(status)}`}>
+            <Icon
+              name={
+                status === 'Created'
+                  ? 'created'
+                  : status === 'Completed'
+                    ? 'completed'
+                    : 'active'
+              }
+            />
+            {statusLabel(status)}
           </span>
         </div>
         <div className="goal-details-actions">
@@ -1068,7 +1127,7 @@ function GoalDetails({
           <h2>Прогрес цілі</h2>
           <div className="goal-details-progress-content">
             <div
-              className="goal-details-progress-ring"
+              className={`goal-details-progress-ring${progress === 100 ? ' is-completed' : ''}`}
               style={progressStyle}
               role="progressbar"
               aria-label={`Прогрес цілі «${goal.title}»`}
@@ -1078,8 +1137,38 @@ function GoalDetails({
             >
               <span>{progress}%</span>
             </div>
-            <p>Поточний статус: {statusLabel(goal.status)}</p>
+            <p>
+              Прогрес розраховується на основі виконання пов&apos;язаних завдань
+            </p>
           </div>
+        </section>
+        <section className="goal-details-panel goal-details-related-panel">
+          <div className="goal-details-related-heading">
+            <h2>Пов&apos;язані завдання</h2>
+            <button
+              type="button"
+              className="goal-related-add-button"
+              onClick={onAddTask}
+            >
+              <Icon name="plus" />
+              <span>Додати завдання</span>
+            </button>
+          </div>
+          {goal.tasks && goal.tasks.length > 0 ? (
+            <ul className="goal-related-task-list">
+              {goal.tasks.map((task) => (
+                <li key={task.id}>{task.title}</li>
+              ))}
+            </ul>
+          ) : (
+            <div className="goal-related-empty">
+              <Icon name="constellation" className="goal-related-empty-art" />
+              <h3>Поки немає пов&apos;язаних завдань</h3>
+              <p>
+                Додай перше завдання, щоб почати відстежувати прогрес цілі
+              </p>
+            </div>
+          )}
         </section>
       </div>
     </section>
@@ -1133,10 +1222,10 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
   }, [loadGoals]);
 
   const activeCount = goals.filter(
-    (goal) => goal.status !== 'Completed',
+    (goal) => getGoalPresentation(goal).status !== 'Completed',
   ).length;
   const completedCount = goals.filter(
-    (goal) => goal.status === 'Completed',
+    (goal) => getGoalPresentation(goal).status === 'Completed',
   ).length;
   const visibleGoals = useMemo(
     () =>
@@ -1266,6 +1355,7 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
               onBack={() => setDetailsGoal(null)}
               onEdit={() => setEditor({ mode: 'edit', goal: detailsGoal })}
               onDelete={() => setDeleteTarget(detailsGoal)}
+              onAddTask={() => onNavigate?.('planner')}
             />
           ) : (
             <>
@@ -1370,8 +1460,8 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
               {visibleGoals.map((goal) => {
                 const category = getCategory(goal.categoryId, categories);
                 const categoryStyle = getCategoryStyle(category);
-                const isCompleted = goal.status === 'Completed';
-                const progress = Math.max(0, Math.min(100, goal.progress));
+                const { progress, status } = getGoalPresentation(goal);
+                const isCompleted = progress === 100;
                 const badgeStyle: CategoryBadgeStyle = {
                   '--category-color': categoryStyle.color,
                   '--category-background': categoryStyle.background,
@@ -1400,10 +1490,18 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
                             {category?.name ?? categoryStyle.label}
                           </span>
                           <span
-                            className={`goal-status-badge${isCompleted ? ' is-completed' : ''}`}
+                            className={`goal-status-badge ${statusModifier(status)}`}
                           >
-                            <Icon name={isCompleted ? 'completed' : 'active'} />
-                            {statusLabel(goal.status)}
+                            <Icon
+                              name={
+                                status === 'Created'
+                                  ? 'created'
+                                  : status === 'Completed'
+                                    ? 'completed'
+                                    : 'active'
+                              }
+                            />
+                            {statusLabel(status)}
                           </span>
                         </div>
                       </div>
