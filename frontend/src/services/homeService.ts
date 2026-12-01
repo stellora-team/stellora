@@ -220,9 +220,15 @@ export async function updateTask(
   return authenticatedRequest<ApiTask>(`/api/tasks/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: JSON.stringify({
-      ...details,
+      title: details.title,
+      goalId: details.goalId,
       description: details.description ?? null,
       deadline: details.deadline ?? null,
+      ...(details.categoryId !== undefined
+        ? { categoryId: details.categoryId }
+        : {}),
+      ...(details.status !== undefined ? { status: details.status } : {}),
+      ...(details.progress !== undefined ? { progress: details.progress } : {}),
     }),
   });
 }
