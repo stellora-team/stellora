@@ -216,6 +216,29 @@ export async function fetchGoals(
   return authenticatedRequest<GoalPageResponse>(path);
 }
 
+export async function fetchAllGoals(
+  params: Omit<GetGoalsParams, 'page'> = {},
+): Promise<GoalPageResponse> {
+  const pageSize = Math.max(1, Math.min(Math.floor(params.pageSize ?? 100), 100));
+  const firstPage = await fetchGoals({ ...params, page: 1, pageSize });
+  const pageCount = Math.ceil(firstPage.totalCount / pageSize);
+
+  if (pageCount <= 1) {
+    return firstPage;
+  }
+
+  const remainingPages = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, index) =>
+      fetchGoals({ ...params, page: index + 2, pageSize }),
+    ),
+  );
+
+  return {
+    ...firstPage,
+    items: [firstPage, ...remainingPages].flatMap((page) => page.items),
+  };
+}
+
 export async function fetchGoalById(id: string): Promise<ApiGoal> {
   return authenticatedRequest<ApiGoal>(`/api/goals/${encodeURIComponent(id)}`);
 }
