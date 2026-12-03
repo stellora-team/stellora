@@ -174,9 +174,18 @@ export interface ApiGoal {
   deadlineUtc: string;
   status: GoalStatus;
   progress: number;
+  tasks?: ApiTask[];
   completedAtUtc: string | null;
   createdAtUtc: string;
   updatedAtUtc: string | null;
+}
+
+export function getGoalProgressFromTasks(tasks: ApiTask[]): number {
+  if (tasks.length === 0) return 0;
+  return Math.round(
+    (tasks.filter((task) => task.status === 'Completed').length / tasks.length) *
+      100,
+  );
 }
 
 export interface GoalPageResponse {
@@ -231,6 +240,29 @@ export async function fetchGoals(
   const path = query ? `/api/goals?${query}` : '/api/goals';
 
   return authenticatedRequest<GoalPageResponse>(path);
+}
+
+export async function fetchAllGoals(
+  params: Omit<GetGoalsParams, 'page'> = {},
+): Promise<GoalPageResponse> {
+  const pageSize = Math.max(1, Math.min(Math.floor(params.pageSize ?? 100), 100));
+  const firstPage = await fetchGoals({ ...params, page: 1, pageSize });
+  const pageCount = Math.ceil(firstPage.totalCount / pageSize);
+
+  if (pageCount <= 1) {
+    return firstPage;
+  }
+
+  const remainingPages = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, index) =>
+      fetchGoals({ ...params, page: index + 2, pageSize }),
+    ),
+  );
+
+  return {
+    ...firstPage,
+    items: [firstPage, ...remainingPages].flatMap((page) => page.items),
+  };
 }
 
 export async function fetchGoalById(id: string): Promise<ApiGoal> {

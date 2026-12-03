@@ -9,6 +9,7 @@ import {
 import './ProfilePage.css';
 
 type NavKey =
+  | 'home'
   | 'main'
   | 'goals'
   | 'planner'
@@ -19,7 +20,7 @@ type NavKey =
   | 'diary'
   | 'profile';
 
-type ProfileNavigationDestination = 'home' | 'profile' | 'statistics';
+type ProfileNavigationDestination = NavKey;
 
 type ProfilePageProps = {
   userName?: string;
@@ -440,9 +441,7 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
       return;
     }
     if (key === 'profile') return;
-    if (key === 'statistic') {
-      onNavigate?.('statistics');
-    }
+    onNavigate?.(key);
   }
 
   return (
