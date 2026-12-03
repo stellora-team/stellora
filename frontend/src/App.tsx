@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import LoginCard from './components/LoginCard';
 import RegisterCard from './components/RegisterCard';
 import HomePage from './pages/HomePage';
+import PlannerPage from './pages/PlannerPage';
 import ProfilePage from './pages/ProfilePage';
 import HabitsPage from './pages/HabitsPage';
 import { getCurrentUser, logoutUser, type UserProfile } from './services/authService';
@@ -9,8 +10,20 @@ import logoIcon from './assets/icons/logo.svg';
 import './App.css';
 import StatisticsPage from './pages/StatisticsPage';
 
-type AuthPage = 'login' | 'register' | 'home' | 'profile' | 'habits' | 'statistics';
-type AppNavigationDestination = 'home' | 'profile' | 'habits' | 'statistics';
+type AuthPage =
+  | 'login'
+  | 'register'
+  | 'home'
+  | 'planner'
+  | 'profile'
+  | 'habits'
+  | 'statistics';
+type AppNavigationDestination =
+  | 'home'
+  | 'profile'
+  | 'planner'
+  | 'habits'
+  | 'statistics';
 
 function App() {
   const [page, setPage] = useState<AuthPage>('register');
@@ -84,11 +97,27 @@ function App() {
         onNavigate={(destination) => {
           if (destination === 'profile') {
             setPage('profile');
+          } else if (destination === 'planner') {
+            setPage('planner');
           } else if (destination === 'habits') {
             setPage('habits');
-          }
-          if (destination === 'statistics') {
+          } else if (destination === 'statistics') {
             setPage('statistics');
+          }
+        }}
+      />
+    );
+  }
+
+  if (page === 'planner' && user) {
+    return (
+      <PlannerPage
+        userId={user.id}
+        onNavigate={(destination) => {
+          if (destination === 'profile') {
+            setPage('profile');
+          } else if (destination === 'home') {
+            setPage('home');
           }
         }}
       />

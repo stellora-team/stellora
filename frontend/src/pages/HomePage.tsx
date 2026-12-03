@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactNode } from 'react';
 import logoIcon from '../assets/icons/logo.svg';
+import spaceImage from '../assets/images/space.png';
 import {
   createHabit as createApiHabit,
   deleteHabit as deleteApiHabit,
@@ -26,7 +27,30 @@ type NavKey =
   | 'diary'
   | 'profile';
 
-type TaskCategory = 'Навчання' | 'Командна робота' | 'Саморозвиток' | 'Інше';
+type TaskCategory =
+  | 'Навчання'
+  | 'Робота'
+  | 'Командна робота'
+  | 'Саморозвиток'
+  | 'Здоров’я'
+  | 'Особисте'
+  | 'Відпочинок'
+  | 'Фінанси'
+  | 'Побут'
+  | 'Інше';
+
+const TASK_CATEGORIES: TaskCategory[] = [
+  'Навчання',
+  'Робота',
+  'Командна робота',
+  'Саморозвиток',
+  'Здоров’я',
+  'Особисте',
+  'Відпочинок',
+  'Фінанси',
+  'Побут',
+  'Інше',
+];
 
 type Task = {
   id: string;
@@ -258,13 +282,30 @@ function MoodFace({ color, mouth }: { color: string; mouth: ReactNode }) {
   );
 }
 
-const CATEGORIES: TaskCategory[] = ['Навчання', 'Командна робота', 'Саморозвиток', 'Інше'];
-
 const CATEGORY_ICON: Record<TaskCategory, IconName> = {
   Навчання: 'clipboard',
+  Робота: 'clipboard',
   'Командна робота': 'people',
   Саморозвиток: 'cap',
+  'Здоров’я': 'drop',
+  Особисте: 'user',
+  Відпочинок: 'star',
+  Фінанси: 'bars',
+  Побут: 'home',
   Інше: 'calendar',
+};
+
+const CATEGORY_COLOR: Record<TaskCategory, string> = {
+  Навчання: '#9b7bff',
+  Робота: '#7c9bff',
+  'Командна робота': '#48cdb3',
+  Саморозвиток: '#d38aff',
+  'Здоров’я': '#55d6a8',
+  Особисте: '#f08cbd',
+  Відпочинок: '#f1b85b',
+  Фінанси: '#76c8e8',
+  Побут: '#e69570',
+  Інше: '#b7a5d9',
 };
 
 const FREQUENCIES = ['Щодня', 'По буднях', '3 рази на тиждень', 'Раз на тиждень'];
@@ -345,7 +386,7 @@ function readStoredUser(): { name: string; key: string } {
       };
     }
   } catch {
-    // Ignore unavailable or malformed optional local profile data.
+    return { name: '', key: 'guest' };
   }
   return { name: '', key: 'guest' };
 }
@@ -364,7 +405,7 @@ function useStoredState<T>(key: string, initial: T) {
     try {
       localStorage.setItem(key, JSON.stringify(value));
     } catch {
-      // Keep the page usable when browser storage is unavailable.
+      return;
     }
   }, [key, value]);
 
@@ -519,7 +560,7 @@ function TaskForm({
       <label>
         <span>Категорія</span>
         <select value={category} onChange={(e) => setCategory(e.target.value as TaskCategory)}>
-          {CATEGORIES.map((c) => (
+          {TASK_CATEGORIES.map((c) => (
             <option key={c} value={c}>
               {c}
             </option>
@@ -566,7 +607,7 @@ function HabitForm({
       Щодня: [1, 2, 3, 4, 5, 6, 7],
       'По буднях': Array.from(new Set([1, 2, 3, 4, 5, currentDay])),
       '3 рази на тиждень': Array.from(new Set([1, 3, 5, currentDay])),
-      'Раз на тиждень': [currentDay], 
+      'Раз на тиждень': [currentDay],
     };
 
     const payload: CreateHabitDetails = {
@@ -576,7 +617,7 @@ function HabitForm({
     };
 
     if (categoryId) {
-        payload.categoryId = categoryId; 
+      payload.categoryId = categoryId;
     }
     onSubmit(payload);
   }
@@ -738,7 +779,9 @@ export default function HomePage({
     () =>
       tasks
         .filter((t) => !t.done && t.date >= today)
-        .sort((a, b) => `${a.date} ${a.time || '99:99'}`.localeCompare(`${b.date} ${b.time || '99:99'}`)),
+        .sort((a, b) =>
+          `${a.date} ${a.time || '99:99'}`.localeCompare(`${b.date} ${b.time || '99:99'}`),
+        ),
     [tasks, today],
   );
   const visibleUpcoming = showAllUpcoming ? upcoming : upcoming.slice(0, 3);
@@ -938,10 +981,9 @@ const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTas
       </header>
 
       <div className="home-body">
-        {/* ---------- Меню ---------- */}
         <aside className="home-sidebar">
           <nav aria-label="Основна навігація">
-            {NAV.map((item) => (
+            {NAV.filter((item) => item.key !== 'profile').map((item) => (
               <button
                 key={item.key}
                 type="button"
@@ -954,11 +996,19 @@ const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTas
               </button>
             ))}
           </nav>
+          <button
+            type="button"
+            className={`home-nav-item home-profile${active === 'profile' ? ' is-active' : ''}`}
+            aria-current={active === 'profile' ? 'page' : undefined}
+            onClick={() => go('profile')}
+          >
+            <Icon name="user" size={20} />
+            <span>Профіль</span>
+          </button>
         </aside>
 
         {}
         <main className="home-main">
-          {/* Привітання */}
           <section className="home-banner">
             <h1>Вітаємо, {displayName}!</h1>
             <img className="home-banner-star" src={logoIcon} alt="" />
@@ -1009,7 +1059,7 @@ const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTas
                   Поки що немає завдань на сьогодні. Додай перше, щоб почати день.
                 </div>
               ) : (
-                <ul className="home-list">
+                <ul className="home-list home-list-tasks">
                   {visibleTasks.map((t) => (
                     <li className="home-item home-task" key={t.id}>
                       <button
@@ -1023,6 +1073,12 @@ const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTas
                         {t.done ? '✓' : ''}
                       </button>
                       <span className="home-item-title">{t.title}</span>
+                      <span
+                        className="home-task-category"
+                        style={{ '--category-color': CATEGORY_COLOR[t.category] } as CSSProperties}
+                      >
+                        {t.category}
+                      </span>
                       <span className="home-item-meta">{t.time || '—'}</span>
                       <RowMenu onDelete={() => deleteTask(t.id)} />
                     </li>
@@ -1075,7 +1131,7 @@ const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTas
                 </div>
               ) : habits.length === 0 ? (
                 <div className="home-empty">
-                  Ти ще не додав(-ла) жодної звички. Почни з маленької — наприклад, склянки води.
+                  Ти ще не додав(-ла) жодної звички. Почни з маленької - наприклад, склянки води.
                 </div>
               ) : (
                 <ul className="home-list">
@@ -1164,14 +1220,23 @@ const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTas
                 <ul className="home-list home-list-upcoming">
                   {visibleUpcoming.map((t) => (
                     <li className="home-item home-upcoming" key={t.id}>
-                      <span className="home-upcoming-icon">
+                      <span
+                        className="home-upcoming-icon"
+                        style={{ '--category-color': CATEGORY_COLOR[t.category] } as CSSProperties}
+                      >
                         <Icon name={CATEGORY_ICON[t.category]} size={18} />
                       </span>
                       <span className="home-upcoming-text">
                         <strong>{t.title}</strong>
                         <small>
                           {formatDayLabel(t.date, now)}
-                          {t.time ? `, ${t.time}` : ''} · {t.category}
+                          {t.time ? `, ${t.time}` : ''} ·{' '}
+                          <span
+                            className="home-upcoming-category"
+                            style={{ '--category-color': CATEGORY_COLOR[t.category] } as CSSProperties}
+                          >
+                            {t.category}
+                          </span>
                         </small>
                       </span>
                       <RowMenu onDelete={() => deleteTask(t.id)} />
@@ -1293,9 +1358,9 @@ const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTas
             </section>
           </div>
 
-          {/* Мій космос + Швидкі дії */}
           <div className="home-row home-row-bottom">
             <section className="home-space">
+              <img className="home-space-image" src={spaceImage} alt="" />
               <h2>
                 <Icon name="star" size={20} />
                 Мій космос

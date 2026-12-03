@@ -17,6 +17,29 @@ export interface ApiHabit {
   scheduledDays: number[];
 }
 
+export type TaskStatus = 'Created' | 'Active' | 'Scheduled' | 'Completed';
+
+export interface ApiTask {
+  id: string;
+  userId: string;
+  goalId: string | null;
+  categoryId: string;
+  title: string;
+  description: string | null;
+  deadline: string;
+  status: TaskStatus;
+  progress: number;
+  completedAt: string | null;
+}
+
+export interface CreateTaskDetails {
+  title: string;
+  description?: string;
+  categoryId: string;
+  goalId?: string | null;
+  deadline: string;
+}
+
 export interface DashboardHabit {
   id: string;
   title: string;
@@ -93,4 +116,217 @@ export async function deleteHabit(id: string): Promise<void> {
   await authenticatedRequest<void>(`/api/habits/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
+}
+export async function setHabitCompletedToday(
+  id: string,
+  completed: boolean,
+): Promise<void> {
+  await authenticatedRequest<void>(
+    `/api/habits/${encodeURIComponent(id)}/completions/today`,
+    { method: completed ? 'PUT' : 'DELETE' },
+  );
+}
+
+export interface CalendarActivity {
+  id: string;
+  type: 'Task' | 'Goal' | 'HabitCompletion' | 'FocusSession' | 'MoodEntry' | 'MemoryEntry' | 'Reminder';
+  title: string;
+  timestamp: string;
+  status?: string;
+  categoryId?: string;
+  relatedId?: string;
+}
+
+export interface CalendarResponse {
+  userId: string;
+  selectedPeriod: {
+    startDate: string;
+    endDate: string;
+  };
+  datedActivities: Record<string, CalendarActivity[]>;
+}
+
+export type GoalStatus = 'Created' | 'Active' | 'ProgressUpdated' | 'Completed';
+
+export interface ApiGoal {
+  id: string;
+  categoryId: number;
+  title: string;
+  description: string | null;
+  deadlineUtc: string;
+  status: GoalStatus;
+  progress: number;
+  completedAtUtc: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export interface GoalPageResponse {
+  items: ApiGoal[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+export interface GetGoalsParams {
+  page?: number;
+  pageSize?: number;
+  status?: GoalStatus;
+  categoryId?: number | string;
+}
+
+export interface CreateGoalDetails {
+  title: string;
+  description?: string | null;
+  categoryId: number | string;
+  deadlineUtc: string;
+}
+
+export interface UpdateGoalDetails {
+  title: string;
+  description?: string | null;
+  categoryId: number | string;
+  deadlineUtc: string;
+  status?: GoalStatus;
+  progress?: number;
+}
+
+export async function fetchGoals(
+  params: GetGoalsParams = {},
+): Promise<GoalPageResponse> {
+  const searchParams = new URLSearchParams();
+
+  if (params.page !== undefined) {
+    searchParams.set('page', String(params.page));
+  }
+  if (params.pageSize !== undefined) {
+    searchParams.set('pageSize', String(params.pageSize));
+  }
+  if (params.status !== undefined) {
+    searchParams.set('status', params.status);
+  }
+  if (params.categoryId !== undefined) {
+    searchParams.set('categoryId', String(params.categoryId));
+  }
+
+  const query = searchParams.toString();
+  const path = query ? `/api/goals?${query}` : '/api/goals';
+
+  return authenticatedRequest<GoalPageResponse>(path);
+}
+
+export async function fetchGoalById(id: string): Promise<ApiGoal> {
+  return authenticatedRequest<ApiGoal>(`/api/goals/${encodeURIComponent(id)}`);
+}
+
+export async function createGoal(details: CreateGoalDetails): Promise<ApiGoal> {
+  return authenticatedRequest<ApiGoal>('/api/goals', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: details.title,
+      description: details.description ?? null,
+      categoryId: Number(details.categoryId),
+      deadlineUtc: details.deadlineUtc,
+    }),
+  });
+}
+
+export async function updateGoal(
+  id: string,
+  details: UpdateGoalDetails,
+): Promise<ApiGoal> {
+  return authenticatedRequest<ApiGoal>(`/api/goals/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      title: details.title,
+      description: details.description ?? null,
+      categoryId: Number(details.categoryId),
+      deadlineUtc: details.deadlineUtc,
+      ...(details.status !== undefined ? { status: details.status } : {}),
+      ...(details.progress !== undefined ? { progress: details.progress } : {}),
+    }),
+  });
+}
+
+export async function deleteGoal(id: string): Promise<void> {
+  await authenticatedRequest<void>(`/api/goals/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+// --- Personal Cosmos & Constellations (US-20 / S3-T118) ---
+
+export interface StarCoordinate {
+  x: number;
+  y: number;
+}
+
+export type StarLine = [number, number];
+
+export type ConstellationStatus = 'Locked' | 'Unlocked' | 'Completed';
+
+export interface Constellation {
+  id: number;
+  categoryId: number;
+  code: string;
+  name: string;
+  sortOrder: number;
+  starCount: number;
+  starCoordinates: string;
+  starLines: string;
+}
+
+export interface CosmosConstellation {
+  id: string;
+  cosmosId: string;
+  constellationId: number;
+  progressValue: number;
+  visualState: string;
+  status: ConstellationStatus;
+}
+
+export interface PersonalCosmos {
+  id: string;
+  userId: string;
+  constellations: CosmosConstellation[];
+  progressData: string;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export function parseStarCoordinates(rawJson: string): StarCoordinate[] {
+  try {
+    const parsed: unknown = JSON.parse(rawJson);
+    return Array.isArray(parsed) ? (parsed as StarCoordinate[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function parseStarLines(rawJson: string): StarLine[] {
+  try {
+    const parsed: unknown = JSON.parse(rawJson);
+    return Array.isArray(parsed) ? (parsed as StarLine[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+// --- Points Ledger (US-21 / S3-T125) ---
+
+export type PointEventType =
+  | 'TaskCompleted'
+  | 'GoalCompleted'
+  | 'HabitCompleted'
+  | 'MoodRecorded';
+
+export interface ApiPointAccrual {
+  id: string;
+  userId: string;
+  categoryId: number | null;
+  eventType: PointEventType;
+  referenceId: string;
+  points: number;
+  description: string | null;
+  createdAtUtc: string;
 }
