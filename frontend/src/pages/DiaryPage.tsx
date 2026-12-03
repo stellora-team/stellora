@@ -4,6 +4,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { ApiError, authenticatedRequest } from '../services/authService';
 import './DiaryPage.css';
 import logoIcon from '../assets/icons/logo.svg';
 import bannerImage from '../assets/images/planner-banner.png';
@@ -59,85 +60,13 @@ type Tab = 'notes' | 'mood';
 type EditorMode = { kind: 'idle' } | { kind: 'create' } | { kind: 'edit'; id: string };
 type Toast = { type: 'success' | 'error'; title: string; text: string };
 
-const API_URL = (
-  (import.meta.env.VITE_API_URL as string | undefined) ??
-  'https://stellora-api.duckdns.org'
-).replace(/\/$/, '');
-
-const TOKEN_KEYS = [
-  'accessToken',
-  'access_token',
-  'stellora_access_token',
-  'stellora_token',
-  'token',
-];
-
-const SESSION_KEYS = ['stellora_auth_session', 'stellora_session', 'session', 'auth'];
-
-function readAccessToken(): string | null {
-  try {
-    for (const storage of [localStorage, sessionStorage]) {
-      for (const key of TOKEN_KEYS) {
-        const value = storage.getItem(key);
-        if (value) return value.replace(/^"|"$/g, '');
-      }
-
-      for (const key of SESSION_KEYS) {
-        const raw = storage.getItem(key);
-        if (!raw) continue;
-        try {
-          const parsed = JSON.parse(raw) as { accessToken?: string; token?: string };
-          const token = parsed.accessToken ?? parsed.token;
-          if (token) return token;
-        } catch {
-          continue;
-        }
-      }
-    }
-  } catch {
-    return null;
-  }
-
-  return null;
-}
-
-class ApiError extends Error {
-  status: number;
-
-  constructor(status: number) {
-    super(`HTTP ${status}`);
-    this.name = 'ApiError';
-    this.status = status;
-  }
-}
-
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const headers: Record<string, string> = {};
-  if (init.body) headers['Content-Type'] = 'application/json';
-
-  const token = readAccessToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
-
-  let response: Response;
-  try {
-    response = await fetch(`${API_URL}${path}`, { ...init, headers });
-  } catch {
-    throw new ApiError(0);
-  }
-
-  if (!response.ok) throw new ApiError(response.status);
-
-  const text = await response.text();
-  return (text ? JSON.parse(text) : undefined) as T;
-}
-
 const notesApi = {
   async list(): Promise<NoteResponse[]> {
     const pageSize = 50;
     const all: NoteResponse[] = [];
 
     for (let page = 1; page <= 20; page += 1) {
-      const result = await request<NotePageResponse>(
+      const result = await authenticatedRequest<NotePageResponse>(
         `/api/notes?page=${page}&pageSize=${pageSize}`,
       );
       all.push(...result.items);
@@ -148,31 +77,31 @@ const notesApi = {
   },
 
   create(body: SaveNoteRequest): Promise<NoteResponse> {
-    return request<NoteResponse>('/api/notes', {
+    return authenticatedRequest<NoteResponse>('/api/notes', {
       method: 'POST',
       body: JSON.stringify(body),
     });
   },
 
   update(id: string, body: SaveNoteRequest): Promise<NoteResponse> {
-    return request<NoteResponse>(`/api/notes/${id}`, {
+    return authenticatedRequest<NoteResponse>(`/api/notes/${id}`, {
       method: 'PUT',
       body: JSON.stringify(body),
     });
   },
 
   async remove(id: string): Promise<void> {
-    await request<void>(`/api/notes/${id}`, { method: 'DELETE' });
+    await authenticatedRequest<void>(`/api/notes/${id}`, { method: 'DELETE' });
   },
 };
 
 const moodApi = {
   recent(): Promise<MoodResponse[]> {
-    return request<MoodResponse[]>('/api/moods?page=1&pageSize=14');
+    return authenticatedRequest<MoodResponse[]>('/api/moods?page=1&pageSize=14');
   },
 
   async saveToday(score: number): Promise<void> {
-    await request<void>('/api/moods/today', {
+    await authenticatedRequest<void>('/api/moods/today', {
       method: 'PUT',
       body: JSON.stringify({ score }),
     });
@@ -276,19 +205,19 @@ function notePreview(content: string): string {
 function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
     if (error.status === 401) return 'Сесію завершено. Увійдіть знову.';
-    if (error.status === 0) return 'Немає з’єднання із сервером. Перевірте інтернет.';
     if (error.status === 400 || error.status === 422) {
       return 'Перевірте назву та текст нотатки.';
     }
   }
+  if (error instanceof Error && error.message) return error.message;
   return fallback;
 }
 
 function moodErrorText(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 401) return 'Сесію завершено. Увійди знову';
-    if (error.status === 0) return 'Немає з’єднання із сервером';
   }
+  if (error instanceof Error && error.message) return error.message;
   return 'Спробуй ще раз';
 }
 
