@@ -4,6 +4,7 @@ import RegisterCard from './components/RegisterCard';
 import HomePage from './pages/HomePage';
 import PlannerPage from './pages/PlannerPage';
 import ProfilePage from './pages/ProfilePage';
+import DiaryPage from './pages/DiaryPage';
 import HabitsPage from './pages/HabitsPage';
 import { getCurrentUser, logoutUser, type UserProfile } from './services/authService';
 import logoIcon from './assets/icons/logo.svg';
@@ -17,13 +18,15 @@ type AuthPage =
   | 'planner'
   | 'profile'
   | 'habits'
-  | 'statistics';
+  | 'statistics'
+  | 'diary';
 type AppNavigationDestination =
   | 'home'
   | 'profile'
   | 'planner'
   | 'habits'
-  | 'statistics';
+  | 'statistics'
+  | 'diary';
 
 function App() {
   const [page, setPage] = useState<AuthPage>('register');
@@ -99,6 +102,8 @@ function App() {
             setPage('profile');
           } else if (destination === 'planner') {
             setPage('planner');
+          } else if (destination === 'diary') {
+            setPage('diary');
           } else if (destination === 'habits') {
             setPage('habits');
           } else if (destination === 'statistics') {
@@ -118,6 +123,8 @@ function App() {
             setPage('profile');
           } else if (destination === 'home') {
             setPage('home');
+          } else if (destination === 'daily') {
+            setPage('diary');
           }
         }}
       />
@@ -152,8 +159,32 @@ function App() {
         userId={user.id}
         onBack={() => setPage('home')}
         onNavigate={(destination) => {
-          if (destination === 'profile') setPage('profile');
-          if (destination === 'main') setPage('home');
+          if (destination === 'planner') {
+            setPage('planner');
+          } else if (destination === 'diary') {
+            setPage('diary');
+          } else if (destination === 'profile') {
+            setPage('profile');
+          } else if (destination === 'main') {
+            setPage('home');
+          }
+        }}
+      />
+    );
+  }
+
+  if (page === 'diary' && user) {
+    return (
+      <DiaryPage
+        onUnauthorized={() => void handleLogout()}
+        onNavigate={(destination) => {
+          if (destination === 'home') {
+            setPage('home');
+          } else if (destination === 'planner') {
+            setPage('planner');
+          } else if (destination === 'profile') {
+            setPage('profile');
+          }
         }}
       />
     );
