@@ -3,7 +3,9 @@ import LoginCard from './components/LoginCard';
 import RegisterCard from './components/RegisterCard';
 import HomePage from './pages/HomePage';
 import GoalsPage from './pages/GoalsPage';
+import PlannerPage from './pages/PlannerPage';
 import ProfilePage from './pages/ProfilePage';
+import DiaryPage from './pages/DiaryPage';
 import HabitsPage from './pages/HabitsPage';
 import { getCurrentUser, logoutUser, type UserProfile } from './services/authService';
 import logoIcon from './assets/icons/logo.svg';
@@ -17,8 +19,22 @@ type AuthPage =
   | 'goals'
   | 'profile'
   | 'habits'
-  | 'statistics';
-type AppNavigationDestination = 'home' | 'profile' | 'habits' | 'statistics';
+  | 'planner'
+  | 'statistics'
+  | 'diary';
+type AppNavigationDestination =
+  | 'home'
+  | 'main'
+  | 'profile'
+  | 'goals'
+  | 'planner'
+  | 'habits'
+  | 'focus'
+  | 'space'
+  | 'statistics'
+  | 'statistic'
+  | 'daily'
+  | 'diary';
 
 function App() {
   const [page, setPage] = useState<AuthPage>('register');
@@ -72,7 +88,29 @@ function App() {
   }
 
   function handlePageNavigate(destination: AppNavigationDestination) {
-    setPage(destination);
+    switch (destination) {
+      case 'home':
+      case 'main':
+        setPage('home');
+        break;
+      case 'profile':
+      case 'goals':
+      case 'planner':
+      case 'habits':
+      case 'diary':
+        setPage(destination);
+        break;
+      case 'daily':
+        setPage('diary');
+        break;
+      case 'statistics':
+      case 'statistic':
+        setPage('statistics');
+        break;
+      case 'focus':
+      case 'space':
+        break;
+    }
   }
 
   if (checkingSession) {
@@ -89,19 +127,7 @@ function App() {
         userName={user.displayName}
         userId={user.id}
         onLogout={handleLogout}
-        onNavigate={(destination) => {
-          if (destination === 'profile') {
-            setPage('profile');
-          } else if (destination === 'habits') {
-            setPage('habits');
-          }
-          if (destination === 'goals') {
-            setPage('goals');
-          }
-          if (destination === 'statistics') {
-            setPage('statistics');
-          }
-        }}
+        onNavigate={handlePageNavigate}
       />
     );
   }
@@ -109,13 +135,16 @@ function App() {
   if (page === 'goals' && user) {
     return (
       <GoalsPage
-        onNavigate={(destination) => {
-          if (destination === 'home') setPage('home');
-          if (destination === 'goals') setPage('goals');
-          if (destination === 'profile') setPage('profile');
-          if (destination === 'habits') setPage('habits');
-          if (destination === 'statistics') setPage('statistics');
-        }}
+        onNavigate={handlePageNavigate}
+      />
+    );
+  }
+
+  if (page === 'planner' && user) {
+    return (
+      <PlannerPage
+        userId={user.id}
+        onNavigate={handlePageNavigate}
       />
     );
   }
@@ -136,7 +165,7 @@ function App() {
         userName={user.displayName}
         userId={user.id}
         onBack={() => setPage('home')}
-        onNavigate={(destination) => setPage(destination)}
+        onNavigate={handlePageNavigate}
       />
     );
   }
@@ -147,10 +176,16 @@ function App() {
         userName={user.displayName}
         userId={user.id}
         onBack={() => setPage('home')}
-        onNavigate={(destination) => {
-          if (destination === 'profile') setPage('profile');
-          if (destination === 'main') setPage('home');
-        }}
+        onNavigate={handlePageNavigate}
+      />
+    );
+  }
+
+  if (page === 'diary' && user) {
+    return (
+      <DiaryPage
+        onUnauthorized={() => void handleLogout()}
+        onNavigate={handlePageNavigate}
       />
     );
   }
