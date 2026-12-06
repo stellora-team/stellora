@@ -128,7 +128,10 @@ var app = builder.Build();
 _ = app.Services.GetRequiredService<DummyPasswordVerifier>();
 
 app.UseExceptionHandler();
-if (app.Environment.IsDevelopment())
+var swaggerEnabled = app.Environment.IsDevelopment() ||
+    app.Configuration.GetValue<bool>("Swagger:Enabled");
+
+if (swaggerEnabled)
 {
     app.UseSwagger();
 

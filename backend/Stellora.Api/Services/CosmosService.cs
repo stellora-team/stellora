@@ -119,15 +119,17 @@ public sealed class CosmosService
                 var isFirstConstellation =
                     constellationResponses.Count == 0;
 
-                var status = progress switch
-                {
-                    100 => ConstellationStatus.Completed,
+                // Completing the previous constellation unlocks this one even
+                // when no points remain to light its first star yet.
+                var previousCompleted = !isFirstConstellation &&
+                    constellationResponses[^1].Status ==
+                    nameof(ConstellationStatus.Completed);
 
-                    0 when !isFirstConstellation && allocatedPoints == 0
-                        => ConstellationStatus.Locked,
-
-                    _ => ConstellationStatus.Unlocked
-                };
+                var status = progress == 100
+                    ? ConstellationStatus.Completed
+                    : isFirstConstellation || previousCompleted
+                        ? ConstellationStatus.Unlocked
+                        : ConstellationStatus.Locked;
                 
                 if (status == ConstellationStatus.Completed)
                     completedConstellations++;
