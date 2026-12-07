@@ -26,7 +26,8 @@ import './StatisticsPage.css';
 export type NavigationDestination =
   | 'home'
   | 'profile'
-  | 'statistics';
+  | 'statistics'
+  | 'space';
 
 type StatisticsPageProps = {
   userName: string;
@@ -277,7 +278,11 @@ export default function StatisticsPage({ userName, userId, onBack, onNavigate }:
       onBack();
       return;
     }
-    if (destination === 'profile' || destination === 'statistics') {
+    if (
+      destination === 'profile' ||
+      destination === 'statistics' ||
+      destination === 'space'
+    ) {
       onNavigate?.(destination);
     }
   }

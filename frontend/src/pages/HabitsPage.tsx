@@ -490,6 +490,7 @@ export default function HabitsPage({
       <nav className="habits-mobile-nav" aria-label="Навігація">
         <button type="button" onClick={onBack}>Головна</button>
         <button type="button" className="is-active">Звички</button>
+        <button type="button" onClick={() => onNavigate?.('space')}>Космос</button>
         <button type="button" onClick={() => onNavigate?.('profile')}>Профіль</button>
       </nav>
     </div>

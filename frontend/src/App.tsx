@@ -7,6 +7,7 @@ import PlannerPage from './pages/PlannerPage';
 import ProfilePage from './pages/ProfilePage';
 import DiaryPage from './pages/DiaryPage';
 import HabitsPage from './pages/HabitsPage';
+import SpacePage from './pages/SpacePage';
 import { getCurrentUser, logoutUser, type UserProfile } from './services/authService';
 import logoIcon from './assets/icons/logo.svg';
 import './App.css';
@@ -21,7 +22,8 @@ type AuthPage =
   | 'habits'
   | 'planner'
   | 'statistics'
-  | 'diary';
+  | 'diary'
+  | 'space';
 type AppNavigationDestination =
   | 'home'
   | 'main'
@@ -99,6 +101,9 @@ function App() {
       case 'habits':
       case 'diary':
         setPage(destination);
+        break;
+      case 'space':
+        setPage('space');
         break;
       case 'daily':
         setPage('diary');
@@ -188,6 +193,10 @@ function App() {
         onNavigate={handlePageNavigate}
       />
     );
+  }
+
+  if (page === 'space' && user) {
+    return <SpacePage onNavigate={handlePageNavigate} />;
   }
 
   if (page === 'login') {
