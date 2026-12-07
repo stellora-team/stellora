@@ -27,6 +27,8 @@ public sealed class TasksController : ControllerBase
         _goalProgressService = goalProgressService;
     }
     [HttpPost]
+
+    [HttpPost]
     public async Task<ActionResult<TaskResponse>> Create(
         [FromBody] SaveTaskRequest request,
         CancellationToken cancellationToken)

@@ -1,4 +1,4 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +24,11 @@ public sealed class StatisticsController : ControllerBase
         _dbContext = dbContext;
         _statisticsService = statisticsService;
     }
+[HttpGet("focus")]
+public Task<IActionResult> GetFocus([FromQuery, Required] DateOnly? from, [FromQuery, Required] DateOnly? to,
+    CancellationToken cancellationToken, [FromQuery, Range(1, int.MaxValue)] int? categoryId = null)
+    => ExecuteStatisticsAsync(from!.Value, to!.Value, categoryId, _statisticsService.GetFocusAsync, cancellationToken);
+
 [HttpGet("tasks")]
 public Task<IActionResult> GetTasks(
     [FromQuery, Required] DateOnly? from,

@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Stellora.Api.Contracts.Statistics;
 using Stellora.Api.Data;
 using Stellora.Api.Models;
@@ -83,8 +83,17 @@ public sealed class StatisticsService
                 task.CompletedAtUtc!.Value))
             .ToListAsync(cancellationToken);
 
-        return BuildCompletionStatistics(
-            entries, from, to, timeZone, categoryId);
+        var counts = await _dbContext.Tasks.AsNoTracking()
+            .Where(x => x.UserId == userId && (!categoryId.HasValue || x.CategoryId == categoryId.Value))
+            .GroupBy(x => x.Status).Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status, x => x.Count, cancellationToken);
+        return BuildCompletionStatistics(entries, from, to, timeZone, categoryId) with
+        {
+            StatusDistribution = new TaskStatusDistribution(
+                counts.GetValueOrDefault(TaskItemStatus.Created) + counts.GetValueOrDefault(TaskItemStatus.Scheduled),
+                counts.GetValueOrDefault(TaskItemStatus.Active),
+                counts.GetValueOrDefault(TaskItemStatus.Completed))
+        };
     }
 
     public async Task<CompletionStatisticsResponse> GetGoalsAsync(
@@ -312,5 +321,19 @@ public sealed class StatisticsService
             completedGoals,
             habitCompletions,
             totalPoints);
+    }
+    public async Task<FocusStatisticsResponse> GetFocusAsync(Guid userId, DateOnly from, DateOnly to,
+        TimeZoneInfo timeZone, int? categoryId, CancellationToken ct)
+    {
+        var (start,end) = GetUtcRange(from,to,timeZone);
+        var sessions = await _dbContext.FocusSessions.AsNoTracking()
+            .Where(x => x.UserId == userId && x.FinishedAtUtc >= start && x.FinishedAtUtc < end &&
+                (!categoryId.HasValue || x.CategoryId == categoryId.Value))
+            .Select(x => new { x.FinishedAtUtc, x.ElapsedSeconds }).ToListAsync(ct);
+        var days = sessions.GroupBy(x => GetLocalDate(x.FinishedAtUtc!.Value,timeZone))
+            .ToDictionary(g => g.Key,g => new FocusDay(g.Key,g.Count(),g.Sum(x => x.ElapsedSeconds),g.Sum(x => x.ElapsedSeconds / 1500)));
+        return new FocusStatisticsResponse(from,to,timeZone.Id,categoryId,sessions.Count,
+            sessions.Sum(x => x.ElapsedSeconds),sessions.Sum(x => x.ElapsedSeconds / 1500),
+            EnumerateDays(from,to).Select(d => days.GetValueOrDefault(d) ?? new FocusDay(d,0,0,0)).ToList());
     }
 }

@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Stellora.Api.Models;
 
 namespace Stellora.Api.Data;
@@ -10,6 +10,10 @@ public sealed class AppDbContext : DbContext
     {
     }
 
+    public DbSet<FocusSession> FocusSessions => Set<FocusSession>();
+    public DbSet<MemoryEntry> Memories => Set<MemoryEntry>();
+    public DbSet<Reminder> Reminders => Set<Reminder>();
+    public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<User> Users => Set<User>();    // DbSet<User> дозволяє звертатися до користувачів через dbContext.Users; OnModelCreating визначає правила таблиці
     public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<Category> Categories => Set<Category>();
@@ -695,5 +699,31 @@ public sealed class AppDbContext : DbContext
             .HasDatabaseName("ux_point_accruals_user_event_ref");
 
         pointAccrual.HasIndex(x => new { x.UserId, x.CreatedAtUtc });
+        var focusSession = modelBuilder.Entity<FocusSession>();
+        focusSession.ToTable("focus_sessions");
+        focusSession.HasKey(x => x.Id);
+        focusSession.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        focusSession.HasIndex(x => x.UserId);
+        focusSession.HasIndex(x => x.UserId, "ux_focus_active").HasDatabaseName("ux_focus_active").IsUnique().HasFilter("\"FinishedAtUtc\" IS NULL");
+        focusSession.HasIndex(x => new { x.UserId, x.FinishedAtUtc });
+        var memoryEntry = modelBuilder.Entity<MemoryEntry>();
+        memoryEntry.ToTable("memory_entries");
+        memoryEntry.HasKey(x => x.Id);
+        memoryEntry.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        memoryEntry.HasIndex(x => x.UserId);
+        memoryEntry.Property(x => x.Title).HasMaxLength(200).IsRequired();
+        memoryEntry.Property(x => x.Content).HasMaxLength(4000).IsRequired();
+        var reminder = modelBuilder.Entity<Reminder>();
+        reminder.ToTable("reminders");
+        reminder.HasKey(x => x.Id);
+        reminder.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        reminder.HasIndex(x => x.UserId);
+        reminder.HasIndex(x => x.DueAtUtc, "ix_reminders_pending").HasDatabaseName("ix_reminders_pending").HasFilter("\"GeneratedAtUtc\" IS NULL");
+        var notification = modelBuilder.Entity<Notification>();
+        notification.ToTable("notifications");
+        notification.HasKey(x => x.Id);
+        notification.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        notification.HasIndex(x => x.UserId);
+        notification.HasIndex(x => x.ReminderId, "ux_notifications_reminder").HasDatabaseName("ux_notifications_reminder").IsUnique();
     }
 }

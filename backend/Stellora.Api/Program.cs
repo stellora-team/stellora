@@ -26,6 +26,14 @@ builder.Services.AddScoped<GoalProgressService>();
 builder.Services.AddScoped<StatisticsService>();
 
 builder.Services.AddControllers();
+builder.Services.AddHostedService<ReminderWorker>();
+// Do not log request/SQL values or exception payloads in production.
+if (!builder.Environment.IsDevelopment())
+{
+    builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.None);
+    builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.None);
+    builder.Logging.AddFilter("Microsoft.Extensions.Hosting.Internal.Host", LogLevel.None);
+}
 
 builder.Services.AddScoped<CosmosService>();
 
@@ -54,6 +62,8 @@ builder.Services.AddSwaggerGen(options =>
         });
 
     options.OperationFilter<PublicEndpointsOperationFilter>();
+    
+    options.CustomSchemaIds(type => type.FullName!.Replace("+", "."));
 });
 
 builder.Services.AddProblemDetails();
@@ -127,11 +137,13 @@ builder.Services.AddRateLimiter(options =>
 var app = builder.Build();
 _ = app.Services.GetRequiredService<DummyPasswordVerifier>();
 
-app.UseExceptionHandler();
-var swaggerEnabled = app.Environment.IsDevelopment() ||
-    app.Configuration.GetValue<bool>("Swagger:Enabled");
-
-if (swaggerEnabled)
+app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
+{
+    var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("Stellora.SafeErrors");
+    logger.LogError("Unhandled API error. TraceId: {TraceId}", context.TraceIdentifier);
+    await Results.Problem(statusCode: 500, title: "Internal server error").ExecuteAsync(context);
+}));
+if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
 

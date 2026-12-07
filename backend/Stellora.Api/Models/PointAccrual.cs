@@ -5,7 +5,8 @@ public enum PointEventType
     TaskCompleted = 1,
     GoalCompleted = 2,
     HabitCompleted = 3,
-    MoodRecorded = 4
+    MoodRecorded = 4,
+    FocusCompleted = 5
 }
 
 public sealed class PointAccrual
