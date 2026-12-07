@@ -28,6 +28,7 @@ public sealed class AppDbContext : DbContext
     public DbSet<MemoryEntry> MemoryEntries => Set<MemoryEntry>();
     public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -865,5 +866,51 @@ public sealed class AppDbContext : DbContext
 
         notification.HasIndex(x => new { x.UserId, x.CreatedAtUtc })
             .HasDatabaseName("ix_notifications_user_created");
+
+        var idempotencyRecord = modelBuilder.Entity<IdempotencyRecord>();
+
+        idempotencyRecord.ToTable("idempotency_records");
+
+        idempotencyRecord.HasKey(x => x.Id);
+
+        idempotencyRecord.Property(x => x.Key)
+            .HasMaxLength(128)
+            .IsRequired();
+
+        idempotencyRecord.Property(x => x.RequestMethod)
+            .HasMaxLength(16)
+            .IsRequired();
+
+        idempotencyRecord.Property(x => x.RequestPath)
+            .HasMaxLength(256)
+            .IsRequired();
+
+        idempotencyRecord.Property(x => x.RequestHash)
+            .HasMaxLength(64)
+            .IsRequired();
+
+        idempotencyRecord.Property(x => x.ResponseStatusCode)
+            .IsRequired();
+
+        idempotencyRecord.Property(x => x.ResponseBody)
+            .IsRequired();
+
+        idempotencyRecord.Property(x => x.CreatedAtUtc)
+            .IsRequired();
+
+        idempotencyRecord.Property(x => x.ExpiresAtUtc)
+            .IsRequired();
+
+        idempotencyRecord.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        idempotencyRecord.HasIndex(x => new { x.UserId, x.Key })
+            .IsUnique()
+            .HasDatabaseName("ux_idempotency_records_user_key");
+
+        idempotencyRecord.HasIndex(x => x.ExpiresAtUtc)
+            .HasDatabaseName("ix_idempotency_records_expires_at");
     }
 }

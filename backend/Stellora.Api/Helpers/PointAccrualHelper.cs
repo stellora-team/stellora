@@ -46,11 +46,25 @@ public static class PointAccrualHelper
             Description = description
         };
 
+        var currentTransaction = dbContext.Database.CurrentTransaction;
+        const string savepointName = "sp_point_accrual";
+
+        if (currentTransaction is not null)
+        {
+            await currentTransaction.CreateSavepointAsync(savepointName, cancellationToken);
+        }
+
         dbContext.PointAccruals.Add(accrual);
 
         try
         {
             await dbContext.SaveChangesAsync(cancellationToken);
+
+            if (currentTransaction is not null)
+            {
+                await currentTransaction.ReleaseSavepointAsync(savepointName, cancellationToken);
+            }
+
             return true;
         }
         catch (DbUpdateException exception)
@@ -60,6 +74,10 @@ public static class PointAccrualHelper
                 ConstraintName: "ux_point_accruals_user_event_ref"
             })
         {
+            if (currentTransaction is not null)
+            {
+                await currentTransaction.RollbackToSavepointAsync(savepointName, cancellationToken);
+            }
 
             dbContext.Entry(accrual).State = EntityState.Detached;
             return false;

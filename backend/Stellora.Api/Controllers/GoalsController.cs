@@ -23,7 +23,7 @@ public sealed class GoalsController : ControllerBase
     }
 
     [HttpPost]
-    public async Task<ActionResult<GoalResponse>> Create(
+    public async Task<IActionResult> Create(
         [FromBody] CreateGoalRequest request,
         CancellationToken cancellationToken)
     {
@@ -66,25 +66,31 @@ public sealed class GoalsController : ControllerBase
             return ValidationProblem(ModelState);
         }
 
-        var goal = new Goal
-        {
-            UserId = userId,
-            CategoryId = request.CategoryId,
-            Title = normalizedTitle,
-            Description = string.IsNullOrWhiteSpace(request.Description)
-                ? null
-                : request.Description.Trim(),
-            DeadlineUtc = deadlineUtc,
-            Status = GoalStatus.Active
-        };
+        return await TransactionHelper.ExecuteIdempotentWriteAsync(
+            this,
+            _dbContext,
+            userId,
+            request,
+            async ct =>
+            {
+                var goal = new Goal
+                {
+                    UserId = userId,
+                    CategoryId = request.CategoryId,
+                    Title = normalizedTitle,
+                    Description = string.IsNullOrWhiteSpace(request.Description)
+                        ? null
+                        : request.Description.Trim(),
+                    DeadlineUtc = deadlineUtc,
+                    Status = GoalStatus.Active
+                };
 
-        _dbContext.Goals.Add(goal);
-        await _dbContext.SaveChangesAsync(cancellationToken);
+                _dbContext.Goals.Add(goal);
+                await _dbContext.SaveChangesAsync(ct);
 
-        return CreatedAtAction(
-            nameof(GetById),
-            new { id = goal.Id },
-            ToResponse(goal));
+                return (StatusCodes.Status201Created, ToResponse(goal));
+            },
+            cancellationToken);
     }
 
     [HttpGet]
@@ -276,20 +282,26 @@ public sealed class GoalsController : ControllerBase
 
         try
         {
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            await TransactionHelper.ExecuteInTransactionAsync(
+                _dbContext,
+                async ct =>
+                {
+                    await _dbContext.SaveChangesAsync(ct);
 
-            if (!wasCompleted && goal.Status == GoalStatus.Completed)
-            {
-                await PointAccrualHelper.TryAwardAsync(
-                    _dbContext,
-                    userId,
-                    PointEventType.GoalCompleted,
-                    goal.Id,
-                    points: 50,
-                    categoryId: goal.CategoryId,
-                    description: $"Завершено ціль: {goal.Title}",
-                    cancellationToken: cancellationToken);
-            }
+                    if (!wasCompleted && goal.Status == GoalStatus.Completed)
+                    {
+                        await PointAccrualHelper.TryAwardAsync(
+                            _dbContext,
+                            userId,
+                            PointEventType.GoalCompleted,
+                            goal.Id,
+                            points: 50,
+                            categoryId: goal.CategoryId,
+                            description: $"Завершено ціль: {goal.Title}",
+                            cancellationToken: ct);
+                    }
+                },
+                cancellationToken);
         }
         catch (DbUpdateConcurrencyException)
         {
