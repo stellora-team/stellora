@@ -94,3 +94,75 @@ export async function deleteHabit(id: string): Promise<void> {
     method: 'DELETE',
   });
 }
+
+export type FocusSessionStatus =
+  | 'Created'
+  | 'Active'
+  | 'Paused'
+  | 'Completed'
+  | 'Cancelled';
+
+export interface ApiFocusSession {
+  id: string;
+  userId: string;
+  taskId: string | null;
+  goalId: string | null;
+  startedAtUtc: string;
+  endedAtUtc: string | null;
+  status: FocusSessionStatus;
+  actualDurationSeconds: number;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+
+export type ReminderActivityType = 'Task' | 'Goal' | 'Habit';
+
+export interface ApiReminder {
+  id: string;
+  userId: string;
+  activityType: ReminderActivityType;
+  activityId: string;
+  remindAtUtc: string;
+  isEnabled: boolean;
+  message: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+export interface ApiMemoryEntry {
+  id: string;
+  userId: string;
+  description: string;
+  eventDate: string;
+  location: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+}
+export type NotificationSource =
+  | 'Reminder'
+  | 'GoalDeadline'
+  | 'TaskDeadline'
+  | 'HabitSchedule'
+  | 'System';
+
+export type NotificationDeliveryStatus =
+  | 'Pending'
+  | 'Sent'
+  | 'Delivered'
+  | 'Failed'
+  | 'Read';
+
+export interface ApiNotification {
+  id: string;
+  userId: string;
+  reminderId: string | null;
+  source: NotificationSource;
+  sourceEntityId: string | null;
+  title: string;
+  message: string | null;
+  scheduledAtUtc: string;
+  deliveredAtUtc: string | null;
+  readAtUtc: string | null;
+  deliveryStatus: NotificationDeliveryStatus;
+  errorMessage: string | null;
+  createdAtUtc: string;
+}

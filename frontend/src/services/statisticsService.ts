@@ -1,4 +1,5 @@
 import { authenticatedRequest, ApiError } from './authService';
+import type { ApiFocusSession, FocusSessionStatus } from './homeService';
 
 export type StatisticsPeriod = '7d' | '30d' | 'all';
 export type StatisticsCategoryId = number | null;
