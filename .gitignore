@@ -17,6 +17,12 @@ dist/
 .env.*
 !.env.example
 appsettings.Local.json
+compose.server.yaml
+
+# Database backups
+*.dump
+stellora-repair.sql
+pending.sql
 
 # OS files
 .DS_Store
