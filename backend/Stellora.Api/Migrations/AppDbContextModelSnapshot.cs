@@ -338,6 +338,67 @@ namespace Stellora.Api.Migrations
                     b.ToTable("cosmos_constellations", (string)null);
                 });
 
+            modelBuilder.Entity("Stellora.Api.Models.FocusSession", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("ActualDurationSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EndedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("GoalId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("StartedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid?>("TaskId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GoalId");
+
+                    b.HasIndex("TaskId");
+
+                    b.HasIndex("UserId", "GoalId")
+                        .HasDatabaseName("ix_focus_sessions_user_goal");
+
+                    b.HasIndex("UserId", "StartedAtUtc")
+                        .HasDatabaseName("ix_focus_sessions_user_started");
+
+                    b.HasIndex("UserId", "TaskId")
+                        .HasDatabaseName("ix_focus_sessions_user_task");
+
+                    b.HasIndex("UserId", "Status", "StartedAtUtc")
+                        .HasDatabaseName("ix_focus_sessions_user_status_started");
+
+                    b.ToTable("focus_sessions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_focus_sessions_actual_duration", "\"ActualDurationSeconds\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("Stellora.Api.Models.Goal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -461,6 +522,41 @@ namespace Stellora.Api.Migrations
                     b.ToTable("habit_completions", (string)null);
                 });
 
+            modelBuilder.Entity("Stellora.Api.Models.MemoryEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateOnly>("EventDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "EventDate")
+                        .HasDatabaseName("ix_memory_entries_user_event_date");
+
+                    b.ToTable("memory_entries", (string)null);
+                });
+
             modelBuilder.Entity("Stellora.Api.Models.MoodEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -524,6 +620,69 @@ namespace Stellora.Api.Migrations
                     b.HasIndex("UserId", "CreatedAtUtc", "Id");
 
                     b.ToTable("notes", (string)null);
+                });
+
+            modelBuilder.Entity("Stellora.Api.Models.Notification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeliveredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeliveryStatus")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTime?>("ReadAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReminderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ScheduledAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid?>("SourceEntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReminderId");
+
+                    b.HasIndex("UserId", "CreatedAtUtc")
+                        .HasDatabaseName("ix_notifications_user_created");
+
+                    b.HasIndex("UserId", "DeliveryStatus", "ScheduledAtUtc")
+                        .HasDatabaseName("ix_notifications_user_status_scheduled");
+
+                    b.ToTable("notifications", (string)null);
                 });
 
             modelBuilder.Entity("Stellora.Api.Models.PersonalCosmos", b =>
@@ -600,6 +759,52 @@ namespace Stellora.Api.Migrations
                         {
                             t.HasCheckConstraint("ck_point_accruals_points", "\"Points\" > 0");
                         });
+                });
+
+            modelBuilder.Entity("Stellora.Api.Models.Reminder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActivityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ActivityType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<DateTime>("RemindAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "ActivityType", "ActivityId")
+                        .HasDatabaseName("ix_reminders_user_activity");
+
+                    b.HasIndex("UserId", "IsEnabled", "RemindAtUtc")
+                        .HasDatabaseName("ix_reminders_user_enabled_remind_at");
+
+                    b.ToTable("reminders", (string)null);
                 });
 
             modelBuilder.Entity("Stellora.Api.Models.TaskItem", b =>
@@ -755,6 +960,25 @@ namespace Stellora.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Stellora.Api.Models.FocusSession", b =>
+                {
+                    b.HasOne("Stellora.Api.Models.Goal", null)
+                        .WithMany()
+                        .HasForeignKey("GoalId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Stellora.Api.Models.TaskItem", null)
+                        .WithMany()
+                        .HasForeignKey("TaskId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Stellora.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Stellora.Api.Models.Goal", b =>
                 {
                     b.HasOne("Stellora.Api.Models.Category", null)
@@ -794,6 +1018,15 @@ namespace Stellora.Api.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Stellora.Api.Models.MemoryEntry", b =>
+                {
+                    b.HasOne("Stellora.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Stellora.Api.Models.MoodEntry", b =>
                 {
                     b.HasOne("Stellora.Api.Models.User", null)
@@ -805,6 +1038,20 @@ namespace Stellora.Api.Migrations
 
             modelBuilder.Entity("Stellora.Api.Models.Note", b =>
                 {
+                    b.HasOne("Stellora.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Stellora.Api.Models.Notification", b =>
+                {
+                    b.HasOne("Stellora.Api.Models.Reminder", null)
+                        .WithMany()
+                        .HasForeignKey("ReminderId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Stellora.Api.Models.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
@@ -828,6 +1075,15 @@ namespace Stellora.Api.Migrations
                         .HasForeignKey("CategoryId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Stellora.Api.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Stellora.Api.Models.Reminder", b =>
+                {
                     b.HasOne("Stellora.Api.Models.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")

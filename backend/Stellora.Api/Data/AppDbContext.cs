@@ -24,6 +24,10 @@ public sealed class AppDbContext : DbContext
     public DbSet<PersonalCosmos> PersonalCosmos => Set<PersonalCosmos>();
     public DbSet<CosmosConstellation> CosmosConstellations => Set<CosmosConstellation>();
     public DbSet<PointAccrual> PointAccruals => Set<PointAccrual>();
+    public DbSet<FocusSession> FocusSessions => Set<FocusSession>();
+    public DbSet<MemoryEntry> MemoryEntries => Set<MemoryEntry>();
+    public DbSet<Reminder> Reminders => Set<Reminder>();
+    public DbSet<Notification> Notifications => Set<Notification>();
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -695,5 +699,171 @@ public sealed class AppDbContext : DbContext
             .HasDatabaseName("ux_point_accruals_user_event_ref");
 
         pointAccrual.HasIndex(x => new { x.UserId, x.CreatedAtUtc });
+
+        var focusSession = modelBuilder.Entity<FocusSession>();
+
+        focusSession.ToTable("focus_sessions", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_focus_sessions_actual_duration",
+                "\"ActualDurationSeconds\" >= 0");
+        });
+
+        focusSession.HasKey(x => x.Id);
+
+        focusSession.Property(x => x.StartedAtUtc)
+            .IsRequired();
+
+        focusSession.Property(x => x.Status)
+            .HasConversion<string>()
+            .HasMaxLength(32)
+            .IsRequired();
+
+        focusSession.Property(x => x.ActualDurationSeconds)
+            .HasDefaultValue(0)
+            .IsRequired();
+
+        focusSession.Property(x => x.CreatedAtUtc)
+            .IsRequired();
+
+        focusSession.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        focusSession.HasOne<TaskItem>()
+            .WithMany()
+            .HasForeignKey(x => x.TaskId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        focusSession.HasOne<Goal>()
+            .WithMany()
+            .HasForeignKey(x => x.GoalId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        focusSession.HasIndex(x => new { x.UserId, x.Status, x.StartedAtUtc })
+            .HasDatabaseName("ix_focus_sessions_user_status_started");
+
+        focusSession.HasIndex(x => new { x.UserId, x.StartedAtUtc })
+            .HasDatabaseName("ix_focus_sessions_user_started");
+
+        focusSession.HasIndex(x => new { x.UserId, x.TaskId })
+            .HasDatabaseName("ix_focus_sessions_user_task");
+
+        focusSession.HasIndex(x => new { x.UserId, x.GoalId })
+            .HasDatabaseName("ix_focus_sessions_user_goal");
+
+        var memoryEntry = modelBuilder.Entity<MemoryEntry>();
+
+        memoryEntry.ToTable("memory_entries");
+
+        memoryEntry.HasKey(x => x.Id);
+
+        memoryEntry.Property(x => x.Description)
+            .HasMaxLength(2000)
+            .IsRequired();
+
+        memoryEntry.Property(x => x.EventDate)
+            .IsRequired();
+
+        memoryEntry.Property(x => x.Location)
+            .HasMaxLength(250);
+
+        memoryEntry.Property(x => x.CreatedAtUtc)
+            .IsRequired();
+
+        memoryEntry.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        memoryEntry.HasIndex(x => new { x.UserId, x.EventDate })
+            .HasDatabaseName("ix_memory_entries_user_event_date");
+
+        var reminder = modelBuilder.Entity<Reminder>();
+
+        reminder.ToTable("reminders");
+
+        reminder.HasKey(x => x.Id);
+
+        reminder.Property(x => x.ActivityType)
+            .HasConversion<string>()
+            .HasMaxLength(32)
+            .IsRequired();
+
+        reminder.Property(x => x.ActivityId)
+            .IsRequired();
+
+        reminder.Property(x => x.RemindAtUtc)
+            .IsRequired();
+
+        reminder.Property(x => x.IsEnabled)
+            .HasDefaultValue(true)
+            .IsRequired();
+
+        reminder.Property(x => x.Message)
+            .HasMaxLength(250);
+
+        reminder.Property(x => x.CreatedAtUtc)
+            .IsRequired();
+
+        reminder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        reminder.HasIndex(x => new { x.UserId, x.IsEnabled, x.RemindAtUtc })
+            .HasDatabaseName("ix_reminders_user_enabled_remind_at");
+
+        reminder.HasIndex(x => new { x.UserId, x.ActivityType, x.ActivityId })
+            .HasDatabaseName("ix_reminders_user_activity");
+
+        var notification = modelBuilder.Entity<Notification>();
+
+        notification.ToTable("notifications");
+
+        notification.HasKey(x => x.Id);
+
+        notification.Property(x => x.Source)
+            .HasConversion<string>()
+            .HasMaxLength(32)
+            .IsRequired();
+
+        notification.Property(x => x.Title)
+            .HasMaxLength(150)
+            .IsRequired();
+
+        notification.Property(x => x.Message)
+            .HasMaxLength(1000);
+
+        notification.Property(x => x.ScheduledAtUtc)
+            .IsRequired();
+
+        notification.Property(x => x.DeliveryStatus)
+            .HasConversion<string>()
+            .HasMaxLength(32)
+            .IsRequired();
+
+        notification.Property(x => x.ErrorMessage)
+            .HasMaxLength(500);
+
+        notification.Property(x => x.CreatedAtUtc)
+            .IsRequired();
+
+        notification.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        notification.HasOne<Reminder>()
+            .WithMany()
+            .HasForeignKey(x => x.ReminderId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        notification.HasIndex(x => new { x.UserId, x.DeliveryStatus, x.ScheduledAtUtc })
+            .HasDatabaseName("ix_notifications_user_status_scheduled");
+
+        notification.HasIndex(x => new { x.UserId, x.CreatedAtUtc })
+            .HasDatabaseName("ix_notifications_user_created");
     }
 }
