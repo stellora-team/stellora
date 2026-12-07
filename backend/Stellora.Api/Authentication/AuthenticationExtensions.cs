@@ -97,7 +97,14 @@ public static class AuthenticationExtensions
                 };
             });
 
-        services.AddAuthorization();
+        services.AddAuthorization(options =>
+        {
+            options.FallbackPolicy =
+                new Microsoft.AspNetCore.Authorization
+                        .AuthorizationPolicyBuilder()
+                    .RequireAuthenticatedUser()
+                    .Build();
+        });
 
         return services;
     }

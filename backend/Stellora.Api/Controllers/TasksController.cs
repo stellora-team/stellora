@@ -26,7 +26,6 @@ public sealed class TasksController : ControllerBase
         _dbContext = dbContext;
         _goalProgressService = goalProgressService;
     }
-    [HttpPost]
 
     [HttpPost]
     public async Task<ActionResult<TaskResponse>> Create(

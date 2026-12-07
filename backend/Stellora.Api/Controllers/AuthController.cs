@@ -26,7 +26,8 @@ public sealed class AuthController : ControllerBase
         _dbContext = dbContext;
         _passwordHasher = passwordHasher;
     }
-
+    
+    [AllowAnonymous]
     [HttpPost("register")]
     public async Task<ActionResult<RegisterResponse>> Register(
         [FromBody] RegisterRequest request,
@@ -118,7 +119,7 @@ public sealed class AuthController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, response);
     }
     
-    
+    [AllowAnonymous]
     [EnableRateLimiting("login")]
     [HttpPost("login")]
     public async Task<ActionResult<LoginResponse>> Login(

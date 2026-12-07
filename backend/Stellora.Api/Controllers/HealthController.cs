@@ -10,6 +10,7 @@ namespace Stellora.Api.Controllers;
 public sealed class HealthController : ControllerBase
 {
     // перевіряє лише доступність API, без перевірки самої бд
+    [AllowAnonymous]
     [HttpGet]
     public IActionResult Get()
     {
@@ -20,7 +21,8 @@ public sealed class HealthController : ControllerBase
 
         });
     }
-
+    
+    [AllowAnonymous]
     [HttpGet("db")]
     public async Task<IActionResult> CheckDatabase(
         [FromServices] AppDbContext dbContext,
