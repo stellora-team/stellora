@@ -1,4 +1,11 @@
 import { authenticatedRequest, ApiError } from './authService';
+import {
+  fetchAllGoals,
+  fetchAllTasks,
+  type ApiGoal,
+  type ApiTask,
+} from './homeService';
+import { loadFocusHistory, type FocusHistoryRecord } from './focusService';
 
 export type StatisticsPeriod = '7d' | '30d' | 'all';
 export type StatisticsCategoryId = number | null;
@@ -26,19 +33,6 @@ export type StatisticsData = {
   focus: ChartPoint[];
 };
 
-type StoredTask = {
-  date: string;
-  done: boolean;
-  categoryId?: number | string | null;
-  category?: string;
-};
-
-type StoredFocusSession = {
-  date: string;
-  minutes: number;
-  categoryId?: number | string | null;
-};
-
 type ApiHabit = {
   createdAtUtc: string;
   scheduledDays: number[];
@@ -50,15 +44,6 @@ type HabitStatisticsResponse = {
 };
 
 const WEEK_LABELS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
-
-function readLocalStorage<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
 
 function addDays(date: Date, amount: number): Date {
   const result = new Date(date);
@@ -201,20 +186,30 @@ async function loadHabitStatistics(
 }
 
 function calculateTaskStats(
-  tasks: StoredTask[],
+  tasks: ApiTask[],
   period: StatisticsPeriod,
   now: Date,
   categoryId: StatisticsCategoryId,
 ) {
   const periodStart = getPeriodStart(period, now);
   const filtered = tasks.filter(
-    (task) =>
-      isInPeriod(task.date, periodStart, now) &&
-      matchesCategory(task.categoryId, task.category, categoryId),
+    (task) => {
+      const date = task.deadlineUtc ?? task.createdAtUtc;
+      return (
+        isInPeriod(date, periodStart, now) &&
+        matchesCategory(task.categoryId, undefined, categoryId)
+      );
+    },
   );
-  const completed = filtered.filter((task) => task.done).length;
+  const completed = filtered.filter(
+    (task) => task.status === 'Completed' || Boolean(task.completedAtUtc),
+  ).length;
   const notStarted = filtered.filter(
-    (task) => !task.done && new Date(`${task.date}T23:59:59`) > now,
+    (task) =>
+      task.status !== 'Completed' &&
+      !task.completedAtUtc &&
+      ['Created', 'Scheduled'].includes(task.status) &&
+      new Date(task.deadlineUtc ?? task.createdAtUtc).getTime() > now.getTime(),
   ).length;
   const inProgress = filtered.length - completed - notStarted;
 
@@ -223,6 +218,21 @@ function calculateTaskStats(
     completion: filtered.length ? Math.round((completed / filtered.length) * 100) : 0,
     breakdown: { completed, inProgress, notStarted },
   };
+}
+
+function getFocusCategoryId(
+  session: FocusHistoryRecord,
+  taskCategories: Map<string, number>,
+  goalCategories: Map<string, number>,
+): number | string | null {
+  if (session.categoryId) return session.categoryId;
+  if (session.kind === 'task') return taskCategories.get(session.targetId) ?? null;
+  if (session.kind === 'goal') return goalCategories.get(session.targetId) ?? null;
+  return null;
+}
+
+function isActiveGoal(goal: ApiGoal): boolean {
+  return goal.status !== 'Completed' && !goal.completedAtUtc;
 }
 
 function calculateHabitStats(
@@ -282,22 +292,21 @@ export function isStatisticsEmpty(data: StatisticsData): boolean {
 }
 
 export async function getStatistics(
-  userId: string,
+  _userId: string,
   period: StatisticsPeriod,
   categoryId: StatisticsCategoryId = null,
 ): Promise<StatisticsData> {
   const validPeriod = normalizeStatisticsPeriod(period);
   const validCategoryId = normalizeStatisticsCategoryId(categoryId);
   const now = new Date();
-  const tasks = readLocalStorage<StoredTask[]>(`stellora:${userId}:tasks`, []);
-  const focusSessions = readLocalStorage<StoredFocusSession[]>(
-    `stellora:${userId}:focus`,
-    [],
-  );
-  const [habits, habitStatistics] = await Promise.all([
+  const [tasks, goalResponse, focusSessions, habits, habitStatistics] = await Promise.all([
+    fetchAllTasks(),
+    fetchAllGoals({ pageSize: 100 }),
+    loadFocusHistory(),
     loadHabits(),
     loadHabitStatistics(validPeriod, validCategoryId, now),
   ]);
+  const goals = goalResponse.items;
   const filteredHabits = habits.filter(
     (habit) =>
       validCategoryId === null ||
@@ -305,12 +314,31 @@ export async function getStatistics(
   );
   const taskStats = calculateTaskStats(tasks, validPeriod, now, validCategoryId);
   const periodStart = getPeriodStart(validPeriod, now);
-  const filteredFocus = focusSessions.filter((session) =>
-    isInPeriod(session.date, periodStart, now) &&
-    matchesCategory(session.categoryId, undefined, validCategoryId),
+  const activeGoals = goals.filter(
+    (goal) =>
+      isActiveGoal(goal) &&
+      isInPeriod(goal.createdAtUtc, periodStart, now) &&
+      matchesCategory(goal.categoryId, undefined, validCategoryId),
   );
+  const taskCategories = new Map(
+    tasks.map((task) => [String(task.id), task.categoryId]),
+  );
+  const goalCategories = new Map(
+    goals.map((goal) => [String(goal.id), goal.categoryId]),
+  );
+  const filteredFocus = focusSessions
+    .filter(
+      (session) =>
+        isInPeriod(session.startedAt, periodStart, now) &&
+        matchesCategory(
+          getFocusCategoryId(session, taskCategories, goalCategories),
+          undefined,
+          validCategoryId,
+        ),
+    )
+    .map((session) => ({ date: session.startedAt, minutes: session.elapsedMin }));
   const focusMinutes = filteredFocus.reduce(
-    (total, session) => total + Math.max(0, session.minutes || 0),
+    (total, session) => total + session.minutes,
     0,
   );
 
@@ -318,7 +346,7 @@ export async function getStatistics(
     summary: {
       tasks: { value: taskStats.total, completion: taskStats.completion },
       habits: filteredHabits.length,
-      goals: 0,
+      goals: activeGoals.length,
       focusHours: Math.round((focusMinutes / 60) * 10) / 10,
       focusSessions: filteredFocus.length,
     },
@@ -333,9 +361,15 @@ export async function getStatistics(
           now,
         )
       : calculateHabitStats(filteredHabits, validPeriod, now, validCategoryId),
-    goals: [],
+    goals: activeGoals.map((goal) => ({
+        title: goal.title,
+        progress: Math.max(0, Math.min(100, goal.progress)),
+    })),
     focus: buildChart(
-      filteredFocus.map((session) => ({ date: session.date, value: session.minutes })),
+        filteredFocus.map((session) => ({
+          date: session.date,
+          value: session.minutes,
+        })),
       validPeriod,
       now,
     ),

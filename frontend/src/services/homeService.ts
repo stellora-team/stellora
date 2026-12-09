@@ -1,4 +1,4 @@
-import { authenticatedRequest } from './authService';
+import { ApiError, authenticatedRequest } from './authService';
 
 export interface ApiCategory {
   id: string;
@@ -21,23 +21,393 @@ export type TaskStatus = 'Created' | 'Active' | 'Scheduled' | 'Completed';
 
 export interface ApiTask {
   id: string;
-  userId: string;
-  goalId: string | null;
-  categoryId: string;
-  title: string;
+  title: string | null;
   description: string | null;
-  deadline: string;
+  categoryId: number;
+  goalId: string | null;
+  deadlineUtc: string | null;
   status: TaskStatus;
   progress: number;
-  completedAt: string | null;
+  createdAtUtc: string;
+  updatedAtUtc: string | null;
+  completedAtUtc: string | null;
 }
 
 export interface CreateTaskDetails {
   title: string;
-  description?: string;
-  categoryId: string;
+  description?: string | null;
+  categoryId?: number;
   goalId?: string | null;
-  deadline: string;
+  deadlineUtc?: string | null;
+}
+
+export interface ScheduledTaskInput {
+  title: string;
+  date: string;
+  time: string;
+  category: string;
+}
+
+export interface ScheduledTask extends ScheduledTaskInput {
+  id: string;
+  done: boolean;
+  categoryId: number;
+  goalId: string | null;
+  description: string | null;
+}
+
+interface TaskPageResponse {
+  items: ApiTask[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+}
+
+const TASK_MIGRATION_KEY_PREFIX = 'stellora:task-migration:v1:';
+const taskMigrations = new Map<string, Promise<boolean>>();
+
+function scheduledTaskSignature(task: ScheduledTaskInput, done: boolean): string {
+  return JSON.stringify([
+    task.title.trim(),
+    task.date,
+    task.time,
+    task.category,
+    done,
+  ]);
+}
+
+function normalizeCategoryKey(value: string): string {
+  return value.trim().toLocaleLowerCase().replace(/['’`]/g, '');
+}
+
+const UI_CATEGORY_ALIASES: Record<string, string[]> = {
+  навчання: ['навчання', 'study'],
+  робота: ['робота', 'work'],
+  'командна робота': ['робота', 'work'],
+  саморозвиток: ['саморозвиток', 'growth'],
+  здоровя: ['здоровя', 'health'],
+  особисте: ['гармонія', 'harmony', 'особисте'],
+  відпочинок: ['хобі', 'hobby', 'відпочинок'],
+  фінанси: ['фінанси', 'finance'],
+  побут: ['побут', 'home'],
+};
+
+const SERVER_TO_UI_CATEGORY: Record<string, string> = {
+  навчання: 'Навчання',
+  study: 'Навчання',
+  робота: 'Робота',
+  work: 'Робота',
+  саморозвиток: 'Саморозвиток',
+  growth: 'Саморозвиток',
+  здоровя: 'Здоров’я',
+  health: 'Здоров’я',
+  гармонія: 'Особисте',
+  harmony: 'Особисте',
+  особисте: 'Особисте',
+  хобі: 'Відпочинок',
+  hobby: 'Відпочинок',
+  відпочинок: 'Відпочинок',
+  фінанси: 'Фінанси',
+  finance: 'Фінанси',
+  побут: 'Побут',
+  home: 'Побут',
+};
+
+function uiCategoryName(category: ApiCategory | undefined): string {
+  if (!category) return 'Інше';
+  return (
+    SERVER_TO_UI_CATEGORY[normalizeCategoryKey(category.name)] ??
+    SERVER_TO_UI_CATEGORY[normalizeCategoryKey(category.code)] ??
+    'Інше'
+  );
+}
+
+function categoryIdForName(name: string, categories: ApiCategory[]): number | undefined {
+  const key = normalizeCategoryKey(name);
+  const aliases = UI_CATEGORY_ALIASES[key] ?? [key];
+  const category = categories.find((item) =>
+    [item.name, item.code].some((value) =>
+      aliases.includes(normalizeCategoryKey(value)),
+    ),
+  );
+  if (!category) return undefined;
+  const id = Number(category.id);
+  return Number.isInteger(id) && id > 0 ? id : undefined;
+}
+
+function fallbackCategoryId(categories: ApiCategory[]): number | undefined {
+  const preferred =
+    categories.find((item) => normalizeCategoryKey(item.code) === 'harmony') ??
+    [...categories].sort((a, b) => b.sortOrder - a.sortOrder)[0];
+  const id = preferred ? Number(preferred.id) : NaN;
+  return Number.isInteger(id) && id > 0 ? id : undefined;
+}
+
+export function mapApiTask(
+  task: ApiTask,
+  categories: ApiCategory[],
+): ScheduledTask {
+  const deadline = task.deadlineUtc ?? task.createdAtUtc;
+  const date = new Date(deadline);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error(`Сервер повернув некоректний дедлайн завдання ${task.id}.`);
+  }
+  const category = categories.find((item) => Number(item.id) === task.categoryId);
+
+  return {
+    id: task.id,
+    title: task.title ?? '',
+    date: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+    time: task.deadlineUtc
+      ? `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+      : '',
+    done: task.status === 'Completed' || Boolean(task.completedAtUtc),
+    category: uiCategoryName(category),
+    categoryId: task.categoryId,
+    goalId: task.goalId,
+    description: task.description,
+  };
+}
+
+export function toTaskDetails(
+  input: ScheduledTaskInput,
+  categories: ApiCategory[],
+): CreateTaskDetails {
+  const dateTime = input.time
+    ? new Date(`${input.date}T${input.time}:00`)
+    : new Date(`${input.date}T23:59:00`);
+  if (Number.isNaN(dateTime.getTime())) {
+    throw new Error('Вкажіть коректні дату й час завдання.');
+  }
+
+  const categoryId = categoryIdForName(input.category, categories);
+  return {
+    title: input.title.trim(),
+    description: null,
+    ...(categoryId !== undefined ? { categoryId } : {}),
+    deadlineUtc: dateTime.toISOString(),
+  };
+}
+
+function readLegacyTasks(
+  key: string,
+): Array<ScheduledTaskInput & { id?: string; done?: boolean }> {
+  const serialized = localStorage.getItem(key);
+  if (!serialized) return [];
+  const parsed: unknown = JSON.parse(serialized);
+  if (!Array.isArray(parsed)) {
+    throw new Error(`Локальні завдання у сховищі "${key}" мають некоректний формат.`);
+  }
+  return parsed.filter(
+    (item): item is ScheduledTaskInput & { id?: string; done?: boolean } =>
+      Boolean(
+        item &&
+          typeof item === 'object' &&
+          typeof item.title === 'string' &&
+          typeof item.date === 'string' &&
+          typeof item.time === 'string' &&
+          typeof item.category === 'string',
+      ),
+  );
+}
+
+async function migrateLegacyTasks(
+  userId: string,
+  categories: ApiCategory[],
+  existingTasks: ApiTask[],
+): Promise<boolean> {
+  const marker = `${TASK_MIGRATION_KEY_PREFIX}${userId}`;
+  if (localStorage.getItem(marker)) return false;
+
+  const inFlight = taskMigrations.get(userId);
+  if (inFlight) return inFlight;
+
+  const migration = (async () => {
+    const storedTasks = [
+      ...readLegacyTasks(`stellora:${userId}:tasks`),
+      ...readLegacyTasks('stellora_planner_tasks'),
+    ];
+    const seenLegacyIds = new Set<string>();
+    const legacyTasks = storedTasks.filter((task) => {
+      if (!task.id) return true;
+      if (seenLegacyIds.has(task.id)) return false;
+      seenLegacyIds.add(task.id);
+      return true;
+    });
+
+    const unmatchedServerTasks = [...existingTasks];
+    let createdAny = false;
+    for (const legacyTask of legacyTasks) {
+      const signature = scheduledTaskSignature(legacyTask, Boolean(legacyTask.done));
+      const matchingIndex = unmatchedServerTasks.findIndex(
+        (serverTask) =>
+          scheduledTaskSignature(
+            mapApiTask(serverTask, categories),
+            serverTask.status === 'Completed' || Boolean(serverTask.completedAtUtc),
+          ) === signature,
+      );
+      if (matchingIndex >= 0) {
+        unmatchedServerTasks.splice(matchingIndex, 1);
+        continue;
+      }
+
+      try {
+        const created = await createTask(toTaskDetails(legacyTask, categories));
+        if (legacyTask.done) await setTaskCompleted(created.id, true);
+        createdAny = true;
+      } catch (error) {
+        if (error instanceof ApiError && error.status >= 400 && error.status < 500) continue;
+        throw error;
+      }
+    }
+
+    localStorage.setItem(marker, 'complete');
+    return createdAny;
+  })();
+
+  taskMigrations.set(userId, migration);
+  try {
+    return await migration;
+  } finally {
+    taskMigrations.delete(userId);
+  }
+}
+
+export async function fetchAllTasks(): Promise<ApiTask[]> {
+  const pageSize = 100;
+  const firstPage = await authenticatedRequest<TaskPageResponse>(
+    `/api/tasks?page=1&pageSize=${pageSize}`,
+  );
+  const pageCount = Math.ceil(firstPage.totalCount / pageSize);
+  if (pageCount <= 1) return firstPage.items ?? [];
+
+  const remainingPages = await Promise.all(
+    Array.from({ length: pageCount - 1 }, (_, index) =>
+      authenticatedRequest<TaskPageResponse>(
+        `/api/tasks?page=${index + 2}&pageSize=${pageSize}`,
+      ),
+    ),
+  );
+  return [firstPage, ...remainingPages].flatMap((page) => page.items ?? []);
+}
+
+export async function loadTasks(
+  userId: string | undefined,
+  categories: ApiCategory[],
+): Promise<ApiTask[]> {
+  let tasks = await fetchAllTasks();
+  if (userId && (await migrateLegacyTasks(userId, categories, tasks))) {
+    tasks = await fetchAllTasks();
+  }
+  return tasks;
+}
+
+export async function createTask(details: CreateTaskDetails): Promise<ApiTask> {
+  return authenticatedRequest<ApiTask>('/api/tasks', {
+    method: 'POST',
+    body: JSON.stringify(details),
+  });
+}
+
+export async function updateTask(
+  id: string,
+  details: CreateTaskDetails,
+): Promise<ApiTask> {
+  return authenticatedRequest<ApiTask>(`/api/tasks/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(details),
+  });
+}
+
+export async function setTaskStatus(
+  id: string,
+  status: TaskStatus,
+): Promise<void> {
+  await authenticatedRequest<void>(
+    `/api/tasks/${encodeURIComponent(id)}/status`,
+    {
+      method: 'PUT',
+      body: JSON.stringify({ status }),
+    },
+  );
+}
+
+export async function setTaskCompleted(
+  id: string,
+  completed: boolean,
+): Promise<void> {
+  await setTaskStatus(id, completed ? 'Completed' : 'Active');
+}
+
+export async function deleteTask(id: string): Promise<void> {
+  await authenticatedRequest<void>(`/api/tasks/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function loadScheduledTasks(
+  userId?: string,
+): Promise<{ categories: ApiCategory[]; tasks: ScheduledTask[] }> {
+  const categories = await authenticatedRequest<ApiCategory[]>('/api/categories');
+  const tasks = await loadTasks(userId, categories);
+  return { categories, tasks: tasks.map((task) => mapApiTask(task, categories)) };
+}
+
+function friendlyTaskError(error: unknown): unknown {
+  if (error instanceof Error && /deadline must be in the future/i.test(error.message)) {
+    return new Error('Час завдання вже минув. Обери час у майбутньому.');
+  }
+  return error;
+}
+
+export async function createScheduledTask(
+  input: ScheduledTaskInput,
+  categories: ApiCategory[],
+): Promise<ScheduledTask> {
+  const details = toTaskDetails(input, categories);
+  let created: ApiTask;
+  try {
+    created = await createTask(details);
+  } catch (error) {
+    if (error instanceof Error && /deadline must be in the future/i.test(error.message)) {
+      throw friendlyTaskError(error);
+    }
+    const fallback =
+      details.categoryId === undefined ? fallbackCategoryId(categories) : undefined;
+    if (
+      !(error instanceof ApiError) ||
+      (error.status !== 400 && error.status !== 422) ||
+      fallback === undefined
+    ) {
+      throw error;
+    }
+    created = await createTask({ ...details, categoryId: fallback });
+  }
+  return mapApiTask(created, categories);
+}
+
+export async function updateScheduledTask(
+  task: ScheduledTask,
+  input: ScheduledTaskInput,
+  categories: ApiCategory[],
+): Promise<ScheduledTask> {
+  const details = toTaskDetails(input, categories);
+  const categoryId =
+    input.category === task.category && task.categoryId > 0
+      ? task.categoryId
+      : details.categoryId;
+  let updated: ApiTask;
+  try {
+    updated = await updateTask(task.id, {
+      ...details,
+      description: task.description,
+      goalId: task.goalId,
+      ...(categoryId !== undefined ? { categoryId } : {}),
+    });
+  } catch (error) {
+    throw friendlyTaskError(error);
+  }
+  return mapApiTask(updated, categories);
 }
 
 export interface DashboardHabit {
@@ -79,10 +449,14 @@ export interface HomeData {
   dashboard: DashboardResponse;
   habits: ApiHabit[];
   categories: ApiCategory[];
+  tasks: ScheduledTask[];
   moodScore: number | null;
 }
 
-export async function loadHomeData(): Promise<HomeData> {
+export async function loadHomeData(
+  userId?: string,
+  includeTasks = false,
+): Promise<HomeData> {
   const [dashboard, habitPage, categories, moods] = await Promise.all([
     authenticatedRequest<DashboardResponse>('/api/dashboard'),
     authenticatedRequest<HabitPageResponse>('/api/habits?page=1&pageSize=100'),
@@ -91,11 +465,13 @@ export async function loadHomeData(): Promise<HomeData> {
       '/api/moods?page=1&pageSize=14',
     ),
   ]);
+  const tasks = includeTasks ? await loadTasks(userId, categories) : [];
 
   return {
     dashboard,
     habits: habitPage.items,
     categories,
+    tasks: tasks.map((task) => mapApiTask(task, categories)),
     moodScore: moods.find((mood) => mood.recordedOn === dashboard.today)?.score ?? null,
   };
 }
@@ -304,7 +680,6 @@ export async function deleteGoal(id: string): Promise<void> {
   });
 }
 
-// --- Personal Cosmos & Constellations (US-20 / S3-T118) ---
 
 export interface StarCoordinate {
   x: number;
@@ -362,7 +737,6 @@ export function parseStarLines(rawJson: string): StarLine[] {
   }
 }
 
-// --- Points Ledger (US-21 / S3-T125) ---
 
 export type PointEventType =
   | 'TaskCompleted'

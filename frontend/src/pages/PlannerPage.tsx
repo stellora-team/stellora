@@ -6,10 +6,17 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  createScheduledTask,
+  deleteTask as deleteApiTask,
   loadCalendar,
+  loadScheduledTasks,
   setHabitCompletedToday,
+  setTaskCompleted,
+  updateScheduledTask,
+  type ApiCategory,
   type CalendarDay,
   type CalendarHabit,
+  type ScheduledTask,
 } from '../services/homeService';
 import './PlannerPage.css';
 import logoIcon from '../assets/icons/logo.svg';
@@ -51,6 +58,9 @@ interface Task {
   time: string;
   done: boolean;
   category: TaskCategory;
+  categoryId?: number;
+  goalId?: string | null;
+  description?: string | null;
 }
 
 type TaskInput = Omit<Task, 'id'>;
@@ -58,7 +68,6 @@ type Filter = 'all' | 'active' | 'done';
 type EditorState = { mode: 'create' } | { mode: 'edit'; task: Task };
 
 
-const LEGACY_STORAGE_KEY = 'stellora_planner_tasks';
 const TASK_CATEGORIES: TaskCategory[] = [
   'Навчання',
   'Робота',
@@ -72,32 +81,7 @@ const TASK_CATEGORIES: TaskCategory[] = [
   'Інше',
 ];
 
-function normalizeTasks(tasks: Omit<Task, 'category'>[] | Task[]): Task[] {
-  return tasks.map((task) => ({
-    ...task,
-    category: 'category' in task && TASK_CATEGORIES.includes(task.category)
-      ? task.category
-      : 'Інше',
-  }));
-}
-
-function readStoredTasks(storageKey: string): Task[] | null {
-  const raw = localStorage.getItem(storageKey);
-  if (raw !== null) return normalizeTasks(JSON.parse(raw) as Task[]);
-
-  const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
-  if (legacyRaw === null) return null;
-
-  const legacyTasks = normalizeTasks(JSON.parse(legacyRaw) as Omit<Task, 'category'>[]);
-  writeStoredTasks(storageKey, legacyTasks);
-  return legacyTasks;
-}
-
-function writeStoredTasks(storageKey: string, tasks: Task[]) {
-  localStorage.setItem(storageKey, JSON.stringify(tasks));
-}
-
-function getTaskStorageKey(userId?: string): string {
+function getTaskScope(userId?: string): string {
   let scope = userId || 'guest';
   try {
     const raw = localStorage.getItem('stellora_user');
@@ -109,68 +93,61 @@ function getTaskStorageKey(userId?: string): string {
   } catch {
     scope = userId || 'guest';
   }
-  return `stellora:${scope}:tasks`;
+  return scope;
 }
 
-function makeId(): string {
-  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+function toPlannerTask(task: ScheduledTask): Task {
+  return {
+    id: task.id,
+    title: task.title,
+    date: task.date,
+    time: task.time,
+    done: task.done,
+    category: TASK_CATEGORIES.includes(task.category as TaskCategory)
+      ? (task.category as TaskCategory)
+      : 'Інше',
+    categoryId: task.categoryId,
+    goalId: task.goalId,
+    description: task.description,
+  };
 }
 
-function buildSeedTasks(): Task[] {
-  const today = startOfToday();
-  const at = (
-    offset: number,
-    time: string,
-    title: string,
-    done = false,
-  ): Task => ({
-    id: makeId(),
-    title,
-    time,
-    done,
-    category: 'Інше',
-    date: toISO(addDays(today, offset)),
-  });
-
-  return [
-    at(0, '09:00', 'Прочитати книгу'),
-    at(0, '11:00', 'Підготувати презентацію', true),
-    at(0, '14:00', 'Підготувати звіт'),
-    at(0, '16:30', 'Зустріч з командою'),
-    at(1, '10:00', 'Купити подарунок'),
-    at(4, '12:00', 'Тренування'),
-    at(5, '18:00', 'Зустріч з друзями'),
-    at(17, '10:00', 'Оплатити рахунки'),
-    at(23, '15:00', 'Записатися до лікаря'),
-  ];
+function toScheduledTask(task: Task): ScheduledTask {
+  return {
+    id: task.id,
+    title: task.title,
+    date: task.date,
+    time: task.time,
+    done: task.done,
+    category: task.category,
+    categoryId: task.categoryId ?? 0,
+    goalId: task.goalId ?? null,
+    description: task.description ?? null,
+  };
 }
 
 const taskApi = {
-  async list(storageKey: string): Promise<Task[]> {
-    const stored = readStoredTasks(storageKey);
-    if (stored) return stored;
-    const seed = buildSeedTasks();
-    writeStoredTasks(storageKey, seed);
-    return seed;
+  async list(scope: string): Promise<{ tasks: Task[]; categories: ApiCategory[] }> {
+    const result = await loadScheduledTasks(scope);
+    return { tasks: result.tasks.map(toPlannerTask), categories: result.categories };
   },
 
-  async create(storageKey: string, input: TaskInput): Promise<Task> {
-    const task: Task = { ...input, id: makeId() };
-    writeStoredTasks(storageKey, [...(readStoredTasks(storageKey) ?? []), task]);
-    return task;
+  async create(input: TaskInput, categories: ApiCategory[]): Promise<Task> {
+    const created = await createScheduledTask(input, categories);
+    return toPlannerTask(created);
   },
 
-  async update(storageKey: string, task: Task): Promise<Task> {
-    const all = readStoredTasks(storageKey) ?? [];
-    writeStoredTasks(storageKey, all.map((item) => (item.id === task.id ? task : item)));
-    return task;
+  async update(task: Task, input: TaskInput, categories: ApiCategory[]): Promise<Task> {
+    const updated = await updateScheduledTask(toScheduledTask(task), input, categories);
+    return toPlannerTask({ ...updated, done: task.done });
   },
 
-  async remove(storageKey: string, id: string): Promise<void> {
-    writeStoredTasks(
-      storageKey,
-      (readStoredTasks(storageKey) ?? []).filter((item) => item.id !== id),
-    );
+  async setDone(id: string, done: boolean): Promise<void> {
+    await setTaskCompleted(id, done);
+  },
+
+  async remove(id: string): Promise<void> {
+    await deleteApiTask(id);
   },
 };
 
@@ -228,11 +205,6 @@ function toISO(date: Date): string {
 function fromISO(iso: string): Date {
   const [year, month, day] = iso.split('-').map(Number);
   return new Date(year, month - 1, day);
-}
-
-function startOfToday(): Date {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
 function addDays(date: Date, days: number): Date {
@@ -459,9 +431,10 @@ const SAVE_ERROR = 'Не вдалося зберегти зміни. Спроб�
 
 export default function Planner({ onNavigate, userId }: PlannerProps) {
   const todayISO = toISO(new Date());
-  const storageKey = useMemo(() => getTaskStorageKey(userId), [userId]);
+  const scope = useMemo(() => getTaskScope(userId), [userId]);
 
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
   const [calendarDays, setCalendarDays] = useState<CalendarDay[]>([]);
@@ -480,10 +453,11 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
     let cancelled = false;
 
     taskApi
-      .list(storageKey)
-      .then((list) => {
+      .list(scope)
+      .then((result) => {
         if (cancelled) return;
-        setTasks(list);
+        setTasks(result.tasks);
+        setCategories(result.categories);
         setReady(true);
       })
       .catch(() => {
@@ -495,7 +469,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
     return () => {
       cancelled = true;
     };
-  }, [storageKey]);
+  }, [scope]);
 
   const grid = useMemo(
     () => buildMonthGrid(view.year, view.month),
@@ -595,7 +569,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
     setTasks((current) => current.map((item) => (item.id === task.id ? updated : item)));
 
     try {
-      await taskApi.update(storageKey, updated);
+      await taskApi.setDone(task.id, updated.done);
       setError('');
     } catch {
       setTasks((current) => current.map((item) => (item.id === task.id ? task : item)));
@@ -639,12 +613,12 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
   async function handleSave(input: TaskInput, existing?: Task): Promise<boolean> {
     try {
       if (existing) {
-        const updated = await taskApi.update(storageKey, { ...existing, ...input });
+        const updated = await taskApi.update(existing, input, categories);
         setTasks((current) =>
           current.map((item) => (item.id === updated.id ? updated : item)),
         );
       } else {
-        const created = await taskApi.create(storageKey, input);
+        const created = await taskApi.create(input, categories);
         setTasks((current) => [...current, created]);
       }
 
@@ -661,7 +635,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
 
   async function handleDelete(task: Task): Promise<boolean> {
     try {
-      await taskApi.remove(storageKey, task.id);
+      await taskApi.remove(task.id);
       setTasks((current) => current.filter((item) => item.id !== task.id));
       setError('');
       setEditor(null);
