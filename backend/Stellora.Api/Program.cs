@@ -143,7 +143,7 @@ app.UseExceptionHandler(errorApp => errorApp.Run(async context =>
     logger.LogError("Unhandled API error. TraceId: {TraceId}", context.TraceIdentifier);
     await Results.Problem(statusCode: 500, title: "Internal server error").ExecuteAsync(context);
 }));
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled"))
 {
     app.UseSwagger();
 
