@@ -17,6 +17,31 @@ export interface ApiHabit {
   scheduledDays: number[];
 }
 
+export type TaskStatus = 'Created' | 'Active' | 'Scheduled' | 'Completed';
+
+export interface ApiTask {
+  id: string;
+  userId: string;
+  goalId: string | null;
+  categoryId: string;
+  title: string;
+  description: string | null;
+  deadline: string;
+  status: TaskStatus;
+  progress: number;
+  completedAt: string | null;
+}
+
+export interface CreateTaskDetails {
+  title: string;
+  description?: string | null;
+  categoryId?: string;
+  goalId: string | null;
+  deadline?: string | null;
+  status?: TaskStatus;
+  progress?: number;
+}
+
 export interface DashboardHabit {
   id: string;
   title: string;
@@ -56,20 +81,32 @@ export interface HomeData {
   dashboard: DashboardResponse;
   habits: ApiHabit[];
   categories: ApiCategory[];
+  moodScore: number | null;
 }
 
 export async function loadHomeData(): Promise<HomeData> {
-  const [dashboard, habitPage, categories] = await Promise.all([
+  const [dashboard, habitPage, categories, moods] = await Promise.all([
     authenticatedRequest<DashboardResponse>('/api/dashboard'),
     authenticatedRequest<HabitPageResponse>('/api/habits?page=1&pageSize=100'),
     authenticatedRequest<ApiCategory[]>('/api/categories'),
+    authenticatedRequest<{ recordedOn: string; score: number }[]>(
+      '/api/moods?page=1&pageSize=14',
+    ),
   ]);
 
   return {
     dashboard,
     habits: habitPage.items,
     categories,
+    moodScore: moods.find((mood) => mood.recordedOn === dashboard.today)?.score ?? null,
   };
+}
+
+export async function saveTodayMood(score: number): Promise<void> {
+  await authenticatedRequest<void>('/api/moods/today', {
+    method: 'PUT',
+    body: JSON.stringify({ score }),
+  });
 }
 
 export async function createHabit(details: CreateHabitDetails): Promise<ApiHabit> {
@@ -94,7 +131,6 @@ export async function deleteHabit(id: string): Promise<void> {
     method: 'DELETE',
   });
 }
-
 export async function setHabitCompletedToday(
   id: string,
   completed: boolean,
@@ -105,41 +141,32 @@ export async function setHabitCompletedToday(
   );
 }
 
-export interface CalendarActivity {
+export interface CalendarHabit {
   id: string;
-  type: 'Task' | 'Goal' | 'HabitCompletion' | 'FocusSession' | 'MoodEntry' | 'MemoryEntry' | 'Reminder';
   title: string;
-  timestamp: string;
-  status?: string;
-  categoryId?: string;
-  relatedId?: string;
+  categoryId: number | null;
+  isScheduled: boolean;
+  isCompleted: boolean;
+}
+
+export interface CalendarDay {
+  date: string;
+  habits: CalendarHabit[];
 }
 
 export interface CalendarResponse {
-  userId: string;
-  selectedPeriod: {
-    startDate: string;
-    endDate: string;
-  };
-  datedActivities: Record<string, CalendarActivity[]>;
+  from: string;
+  to: string;
+  timeZone: string;
+  days: CalendarDay[];
+}
+
+export function loadCalendar(from: string, to: string): Promise<CalendarResponse> {
+  const params = new URLSearchParams({ from, to });
+  return authenticatedRequest<CalendarResponse>(`/api/calendar?${params}`);
 }
 
 export type GoalStatus = 'Created' | 'Active' | 'ProgressUpdated' | 'Completed';
-
-export type TaskStatus = 'Created' | 'Active' | 'Scheduled' | 'Completed';
-
-export interface ApiTask {
-  id: string;
-  userId: string;
-  goalId: string | null;
-  categoryId: string;
-  title: string;
-  description: string | null;
-  deadline: string;
-  status: TaskStatus;
-  progress: number;
-  completedAt: string | null;
-}
 
 export type Task = ApiTask;
 
@@ -150,26 +177,15 @@ export interface TaskPageResponse {
   totalCount?: number;
 }
 
-export interface CreateTaskDetails {
-  title: string;
-  goalId: string | null;
-  description?: string | null;
-  deadline?: string | null;
-  status?: TaskStatus;
-  progress?: number;
-  categoryId?: string;
-}
-
 export type UpdateTaskDetails = CreateTaskDetails;
-
 export interface ApiGoal {
   id: string;
   categoryId: number;
   title: string;
   description: string | null;
   deadlineUtc: string;
-  status?: GoalStatus | null;
-  progress?: number | null;
+  status: GoalStatus;
+  progress: number;
   tasks?: ApiTask[];
   completedAtUtc: string | null;
   createdAtUtc: string;
@@ -220,9 +236,15 @@ export async function updateTask(
   return authenticatedRequest<ApiTask>(`/api/tasks/${encodeURIComponent(id)}`, {
     method: 'PUT',
     body: JSON.stringify({
-      ...details,
+      title: details.title,
+      goalId: details.goalId,
       description: details.description ?? null,
       deadline: details.deadline ?? null,
+      ...(details.categoryId !== undefined
+        ? { categoryId: details.categoryId }
+        : {}),
+      ...(details.status !== undefined ? { status: details.status } : {}),
+      ...(details.progress !== undefined ? { progress: details.progress } : {}),
     }),
   });
 }
