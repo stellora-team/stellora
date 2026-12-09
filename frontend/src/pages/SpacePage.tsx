@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import './SpacePage.css';
 import logoIcon from '../assets/icons/logo.svg';
+import { authenticatedRequest } from '../services/authService';
 
 
 
@@ -188,59 +189,27 @@ export const constellationsOf = (categoryId: string): Constellation[] =>
 
 
 
-const API_URL = (
-  (import.meta.env.VITE_API_URL as string | undefined) ?? 'https://stellora-api.duckdns.org'
-).replace(/\/$/, '');
-
-const TOKEN_KEYS = ['accessToken', 'access_token', 'stellora_access_token', 'stellora_token', 'token'];
-const SESSION_KEYS = ['stellora_session', 'session', 'auth'];
-
-function readAccessToken(): string | null {
-  try {
-    for (const storage of [localStorage, sessionStorage]) {
-      for (const key of TOKEN_KEYS) {
-        const value = storage.getItem(key);
-        if (value) return value.replace(/^"|"$/g, '');
-      }
-      for (const key of SESSION_KEYS) {
-        const raw = storage.getItem(key);
-        if (!raw) continue;
-        try {
-          const parsed = JSON.parse(raw) as { accessToken?: string; token?: string };
-          const token = parsed.accessToken ?? parsed.token;
-          if (token) return token;
-        } catch {
-          
-        }
-      }
-    }
-  } catch {
-    
-  }
-  return null;
+interface ApiCosmosConstellation {
+  status?: string | null;
+  starCount?: number;
+  unlockedStars?: number;
+  requiredPoints?: number;
+  progressValue?: number;
 }
 
-async function apiGet<T>(path: string): Promise<T> {
-  const headers: Record<string, string> = {};
-  const token = readAccessToken();
-  if (token) headers.Authorization = `Bearer ${token}`;
-  const response = await fetch(`${API_URL}${path}`, { headers });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const text = await response.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+interface ApiCosmosCategory {
+  categoryId?: number;
+  code?: string | null;
+  name?: string | null;
+  points?: number;
+  constellations?: ApiCosmosConstellation[] | null;
 }
 
-interface ApiCategory {
-  id: number;
-  code: string;
-  name: string;
-}
-interface ApiHabitStats {
-  habits: { habitId: string; categoryId: number; completedCount: number }[];
+interface ApiCosmos {
+  categories?: ApiCosmosCategory[] | null;
 }
 
 const normalize = (s: string) => s.toLowerCase().replace(/[’ʼ`´]/g, "'").trim();
-
 
 const SPHERE_KEYWORDS: [string, string[]][] = [
   ['health', ["здоров'я", 'health']],
@@ -254,26 +223,13 @@ const SPHERE_KEYWORDS: [string, string[]][] = [
   ['harmony', ['гармонія', 'harmony']],
 ];
 
-function sphereOfApiCategory(c: ApiCategory): string | null {
-  const text = `${normalize(c.name)} ${normalize(c.code)}`;
+function sphereOfApiCategory(c: ApiCosmosCategory): string | null {
+  const text = `${normalize(String(c.name ?? ''))} ${normalize(String(c.code ?? ''))}`;
   for (const [sphere, words] of SPHERE_KEYWORDS) {
     if (words.some((w) => text.includes(w))) return sphere;
   }
   return null;
 }
-
-
-const TASK_CATEGORY_TO_SPHERE: Record<string, string> = {
-  'Навчання': 'study',
-  'Робота': 'work',
-  'Командна робота': 'work',
-  'Саморозвиток': 'growth',
-  'Здоров’я': 'health',
-  'Особисте': 'harmony',
-  'Відпочинок': 'hobby',
-  'Фінанси': 'finance',
-  'Побут': 'home',
-};
 
 export type CosmosEventType = 'goal' | 'focus';
 export type ConstellationStatus = 'locked' | 'active' | 'completed';
@@ -377,58 +333,39 @@ function writeEvents(events: CosmosEvent[]) {
 }
 
 
-function readDoneTasks(): { category: string }[] {
-  try {
-    let scope = 'guest';
-    const rawUser = localStorage.getItem('stellora_user');
-    if (rawUser) {
-      const u = JSON.parse(rawUser) as Record<string, string>;
-      scope = u.id || u.email || u.name || scope;
-    }
-    const raw = localStorage.getItem(`stellora:${scope}:tasks`) ?? localStorage.getItem('stellora_planner_tasks');
-    const list: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? (list as { done?: boolean; category: string }[]).filter((t) => t.done) : [];
-  } catch {
-    return [];
-  }
+function serverProgress(category: ApiCosmosCategory | undefined, extra: number): number {
+  const list = category?.constellations ?? [];
+  const current = list.find((c) => !/complet/i.test(String(c.status ?? ''))) ?? list[list.length - 1];
+  if (!current) return Math.max(0, Math.floor(extra));
+  const starCount = current.starCount || STARS_PER_CONSTELLATION;
+  const required = current.requiredPoints || starCount * POINTS_PER_STAR;
+  const value = Math.min((current.progressValue ?? 0) + extra, required);
+  return Math.max(0, Math.floor((value / required) * MAX_XP));
 }
 
-const localDate = (d = new Date()) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-
-
-async function loadHabitPoints(): Promise<Record<string, number>> {
-  const out: Record<string, number> = {};
+async function loadServerTotals(extra: Record<string, number>): Promise<Record<string, number>> {
+  const totals: Record<string, number> = { ...extra };
   try {
-    const [cats, stats] = await Promise.all([
-      apiGet<ApiCategory[]>('/api/categories'),
-      apiGet<ApiHabitStats>(`/api/statistics/habits?from=2020-01-01&to=${localDate()}`),
-    ]);
-    const sphereById = new Map<number, string>();
-    cats.forEach((c) => {
-      const s = sphereOfApiCategory(c);
-      if (s) sphereById.set(c.id, s);
-    });
-    for (const h of stats.habits ?? []) {
-      const sphere = sphereById.get(h.categoryId);
-      if (sphere) out[sphere] = (out[sphere] ?? 0) + Math.max(0, h.completedCount); 
+    const cosmos = await authenticatedRequest<ApiCosmos>('/api/cosmos');
+    const categories = cosmos.categories ?? [];
+    for (const sphere of CATEGORIES.map((c) => c.id)) {
+      const category = categories.find((c) => sphereOfApiCategory(c) === sphere);
+      if (category) totals[sphere] = serverProgress(category, extra[sphere] ?? 0);
     }
   } catch {
-    
+    return totals;
   }
-  return out;
+  return totals;
 }
 
 export const cosmosApi = {
   
   async getSnapshot(): Promise<CosmosSnapshot> {
-    const totals: Record<string, number> = { ...(await loadHabitPoints()) };
-    const add = (sphere: string | undefined, pts: number) => {
-      if (sphere) totals[sphere] = (totals[sphere] ?? 0) + pts;
-    };
-    readDoneTasks().forEach((t) => add(TASK_CATEGORY_TO_SPHERE[t.category], 2)); 
-    readEvents().forEach((e) => add(e.categoryId, e.points));
-    return computeSnapshot(totals);
+    const local: Record<string, number> = {};
+    readEvents().forEach((e) => {
+      local[e.categoryId] = (local[e.categoryId] ?? 0) + e.points;
+    });
+    return computeSnapshot(await loadServerTotals(local));
   },
 
   
