@@ -4,12 +4,30 @@ import logoIcon from '../assets/icons/logo.svg';
 import spaceImage from '../assets/images/space.png';
 import {
   createHabit as createApiHabit,
+  createScheduledTask,
   deleteHabit as deleteApiHabit,
+  deleteTask as deleteApiTask,
   loadHomeData,
   saveTodayMood,
+  setTaskCompleted,
   type ApiCategory,
   type CreateHabitDetails,
+  type ScheduledTask,
 } from '../services/homeService';
+import {
+  NO_FOCUS_TARGET,
+  finishFocus,
+  finishFocusIfExpired,
+  focusElapsedMs,
+  pauseFocus,
+  readActiveFocus,
+  reconcileFocus,
+  resumeFocus,
+  sphereFromCategoryName,
+  startFocus,
+  subscribeFocus,
+  type ActiveFocusSession,
+} from '../services/focusService';
 import {
   getHabitHistory,
   setHabitCompletedToday,
@@ -60,6 +78,7 @@ type Task = {
   time: string; 
   category: TaskCategory;
   done: boolean;
+  categoryId?: number;
 };
 
 type HabitIcon = 'book' | 'water' | 'people' | 'star';
@@ -381,11 +400,18 @@ function formatTimer(totalSeconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-function uid(): string {
-  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
-    return crypto.randomUUID();
-  }
-  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+function toHomeTask(task: ScheduledTask): Task {
+  return {
+    id: task.id,
+    title: task.title,
+    date: task.date,
+    time: task.time,
+    done: task.done,
+    category: TASK_CATEGORIES.includes(task.category as TaskCategory)
+      ? (task.category as TaskCategory)
+      : 'Інше',
+    categoryId: task.categoryId,
+  };
 }
 
 function byTime(a: Task, b: Task): number {
@@ -531,7 +557,7 @@ function TaskForm({
   onCancel,
 }: {
   defaultDate: string;
-  onSubmit: (data: Omit<Task, 'id' | 'done'>) => void;
+  onSubmit: (data: Omit<Task, 'id' | 'done'>) => Promise<string | null>;
   onCancel: () => void;
 }) {
   const [title, setTitle] = useState('');
@@ -539,14 +565,21 @@ function TaskForm({
   const [time, setTime] = useState('');
   const [category, setCategory] = useState<TaskCategory>('Навчання');
   const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     if (!title.trim()) {
       setError('Введіть назву завдання');
       return;
     }
-    onSubmit({ title: title.trim(), date, time, category });
+    setBusy(true);
+    const message = await onSubmit({ title: title.trim(), date, time, category });
+    if (message) {
+      setError(message);
+      setBusy(false);
+    }
   }
 
   return (
@@ -589,8 +622,8 @@ function TaskForm({
         <button type="button" className="home-btn home-btn-outline" onClick={onCancel}>
           Скасувати
         </button>
-        <button type="submit" className="home-btn home-btn-primary">
-          Додати завдання
+        <button type="submit" className="home-btn home-btn-primary" disabled={busy}>
+          {busy ? 'Зберігаємо…' : 'Додати завдання'}
         </button>
       </div>
     </form>
@@ -726,7 +759,7 @@ export default function HomePage({
   }, []);
   const today = toISO(now);
 
-  const [tasks, setTasks] = useStoredState<Task[]>(`stellora:${scope}:tasks`, []);
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [habits, setHabits] = useState<Habit[]>([]);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [homeLoading, setHomeLoading] = useState(true);
@@ -743,7 +776,8 @@ export default function HomePage({
     setHomeLoading(true);
     setHomeError('');
     try {
-      const data = await loadHomeData();
+      const data = await loadHomeData(scope, true);
+      setTasks(data.tasks.map(toHomeTask));
       const completedToday = new Set(
         data.dashboard.habits.items
           .filter((habit) => habit.isCompletedToday)
@@ -782,7 +816,7 @@ export default function HomePage({
     } finally {
       setHomeLoading(false);
     }
-  }, [setMoods]);
+  }, [scope, setMoods]);
 
   useEffect(() => {
     void Promise.resolve().then(refreshHomeData);
@@ -818,15 +852,40 @@ export default function HomePage({
   );
   const visibleUpcoming = showAllUpcoming ? upcoming : upcoming.slice(0, 3);
 
-  function addTask(data: Omit<Task, 'id' | 'done'>) {
-    setTasks((prev) => [...prev, { ...data, id: uid(), done: false }]);
-    setModal(null);
+  async function addTask(data: Omit<Task, 'id' | 'done'>): Promise<string | null> {
+    try {
+      const created = await createScheduledTask(data, categories);
+      setTasks((prev) => [...prev, toHomeTask(created)]);
+      setModal(null);
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Не вдалося створити завдання.';
+    }
   }
-  function toggleTask(id: string) {
-    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+  async function toggleTask(id: string) {
+    const task = tasks.find((item) => item.id === id);
+    if (!task) return;
+    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !task.done } : t)));
+    try {
+      await setTaskCompleted(id, !task.done);
+      setHomeError('');
+    } catch (error) {
+      setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: task.done } : t)));
+      setHomeError(
+        error instanceof Error ? error.message : 'Не вдалося оновити завдання.',
+      );
+    }
   }
-  function deleteTask(id: string) {
-    setTasks((prev) => prev.filter((t) => t.id !== id));
+  async function deleteTask(id: string) {
+    try {
+      await deleteApiTask(id);
+      setTasks((prev) => prev.filter((t) => t.id !== id));
+      setHomeError('');
+    } catch (error) {
+      setHomeError(
+        error instanceof Error ? error.message : 'Не вдалося видалити завдання.',
+      );
+    }
   }
 
   const [showAllHabits, setShowAllHabits] = useState(false);
@@ -907,83 +966,101 @@ export default function HomePage({
     }
   }
 
-const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTaskId`, '');
+  const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTaskId`, '');
   const [duration, setDuration] = useStoredState(`stellora:${scope}:duration`, 25 * 60);
-  const [endTime, setEndTime] = useStoredState(`stellora:${scope}:endTime`, 0);
-
-  const [remaining, setRemaining] = useState(() => {
-    if (endTime > 0) {
-      return Math.max(0, Math.round((endTime - Date.now()) / 1000));
-    }
-    return duration;
-  });
-
-  const [running, setRunning] = useState(() => endTime > 0 && remaining > 0);
-  const [finished, setFinished] = useState(() => endTime > 0 && remaining === 0);
-
-  const endRef = useRef(endTime);
+  const [focusSession, setFocusSession] = useState<ActiveFocusSession | null>(() =>
+    readActiveFocus(),
+  );
+  const [focusNow, setFocusNow] = useState(() => Date.now());
+  const [finished, setFinished] = useState(false);
 
   useEffect(() => {
-    endRef.current = endTime;
-  }, [endTime]);
+    const unsubscribe = subscribeFocus(() => {
+      setFocusSession(readActiveFocus());
+      setFocusNow(Date.now());
+    });
+    void reconcileFocus().then(() => {
+      setFocusSession(readActiveFocus());
+      setFocusNow(Date.now());
+    });
+    return unsubscribe;
+  }, []);
+
+  const running = Boolean(focusSession && !focusSession.pausedAt);
+  const paused = Boolean(focusSession?.pausedAt);
 
   useEffect(() => {
     if (!running) return;
-    const id = window.setInterval(() => {
-      const left = Math.max(0, Math.round((endRef.current - Date.now()) / 1000));
-      setRemaining(left);
-      if (left === 0) {
-        setRunning(false);
-        setFinished(true);
-        setEndTime(0);
-      }
-    }, 250);
+    setFocusNow(Date.now());
+    const id = window.setInterval(() => setFocusNow(Date.now()), 250);
     return () => window.clearInterval(id);
-  }, [running, setEndTime]);
+  }, [running]);
+
+  const elapsedMs = focusSession ? focusElapsedMs(focusSession, focusNow) : 0;
+  const totalSeconds = focusSession ? focusSession.durationMin * 60 : duration;
+
+  useEffect(() => {
+    if (!focusSession || focusSession.pausedAt) return;
+    if (elapsedMs < focusSession.durationMin * 60000) return;
+    void finishFocusIfExpired().then((result) => {
+      if (result) setFinished(true);
+    });
+  }, [focusSession, elapsedMs]);
+
+  const remaining = finished && !focusSession
+    ? 0
+    : focusSession
+      ? Math.max(0, Math.ceil(totalSeconds - elapsedMs / 1000))
+      : duration;
 
   function toggleTimer() {
-    if (running) {
-      setRunning(false);
-      setEndTime(0);
+    if (focusSession) {
+      if (focusSession.pausedAt) resumeFocus();
+      else pauseFocus();
       return;
     }
-    const startFrom = finished || remaining === 0 ? duration : remaining;
     setFinished(false);
-    setRemaining(startFrom);
-
-    const newEnd = Date.now() + startFrom * 1000;
-    endRef.current = newEnd;
-    setEndTime(newEnd);
-    setRunning(true);
+    const task = tasks.find((item) => item.id === focusTaskId);
+    startFocus(
+      task
+        ? {
+            kind: 'task',
+            id: task.id,
+            title: task.title,
+            sphere: sphereFromCategoryName(task.category),
+            categoryId: task.categoryId ?? null,
+          }
+        : NO_FOCUS_TARGET,
+      duration / 60,
+    );
   }
 
   function resetTimer() {
-    setRunning(false);
     setFinished(false);
-    setRemaining(duration);
-    setEndTime(0);
-
-    endRef.current = 0;
-    setEndTime(0);
+    if (focusSession) void finishFocus(true);
   }
   function changeDuration(delta: number) {
-    if (running) return;
+    if (focusSession) return;
     const next = Math.min(FOCUS_MAX, Math.max(FOCUS_MIN, duration + delta));
     setDuration(next);
-    setRemaining(next);
     setFinished(false);
   }
 
   const focusOptions = tasks.filter((t) => !t.done && t.date >= today).sort(byTime);
   const timerLabel = running
     ? 'Пауза'
-    : finished
-      ? 'Розпочати знову'
-      : remaining < duration
-        ? 'Продовжити'
+    : paused
+      ? 'Продовжити'
+      : finished
+        ? 'Розпочати знову'
         : 'Розпочати';
-  const ringOffset = RING_LENGTH * (1 - remaining / duration);
-  const timerTouched = remaining !== duration || finished;
+  const ringOffset = RING_LENGTH * (1 - remaining / totalSeconds);
+  const timerTouched = Boolean(focusSession) || finished;
+  const selectedFocusTaskId = focusSession
+    ? focusSession.target.kind === 'task'
+      ? focusSession.target.id
+      : ''
+    : focusTaskId;
 
   const savedMood = moods[today];
 
@@ -1097,7 +1174,9 @@ const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTas
 
               {tasksToday.length === 0 ? (
                 <div className="home-empty">
-                  Поки що немає завдань на сьогодні. Додай перше, щоб почати день.
+                  {homeLoading
+                    ? 'Завантажуємо завдання…'
+                    : 'Поки що немає завдань на сьогодні. Додай перше, щоб почати день.'}
                 </div>
               ) : (
                 <ul className="home-list home-list-tasks">
@@ -1109,7 +1188,7 @@ const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTas
                         aria-checked={t.done}
                         aria-label={t.title}
                         className={`home-check${t.done ? ' is-done' : ''}`}
-                        onClick={() => toggleTask(t.id)}
+                        onClick={() => void toggleTask(t.id)}
                       >
                         {t.done ? '✓' : ''}
                       </button>
@@ -1121,7 +1200,7 @@ const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTas
                         {t.category}
                       </span>
                       <span className="home-item-meta">{t.time || '—'}</span>
-                      <RowMenu onDelete={() => deleteTask(t.id)} />
+                      <RowMenu onDelete={() => void deleteTask(t.id)} />
                     </li>
                   ))}
                 </ul>
@@ -1256,7 +1335,11 @@ const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTas
               </div>
 
               {upcoming.length === 0 ? (
-                <div className="home-empty">Найближчих справ немає. Час запланувати щось нове.</div>
+                <div className="home-empty">
+                  {homeLoading
+                    ? 'Завантажуємо справи…'
+                    : 'Найближчих справ немає. Час запланувати щось нове.'}
+                </div>
               ) : (
                 <ul className="home-list home-list-upcoming">
                   {visibleUpcoming.map((t) => (
@@ -1280,7 +1363,7 @@ const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTas
                           </span>
                         </small>
                       </span>
-                      <RowMenu onDelete={() => deleteTask(t.id)} />
+                      <RowMenu onDelete={() => void deleteTask(t.id)} />
                     </li>
                   ))}
                 </ul>
@@ -1295,7 +1378,8 @@ const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTas
 
               <div className="home-select">
                 <select
-                  value={focusTaskId}
+                  value={selectedFocusTaskId}
+                  disabled={Boolean(focusSession)}
                   onChange={(e) => setFocusTaskId(e.target.value)}
                   aria-label="Завдання для фокусу"
                 >
@@ -1314,7 +1398,7 @@ const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTas
                   type="button"
                   className="home-step"
                   aria-label="Менше на 5 хвилин"
-                  disabled={running || duration <= FOCUS_MIN}
+                  disabled={Boolean(focusSession) || duration <= FOCUS_MIN}
                   onClick={() => changeDuration(-FOCUS_STEP)}
                 >
                   −
@@ -1341,7 +1425,7 @@ const [focusTaskId, setFocusTaskId] = useStoredState(`stellora:${scope}:focusTas
                   type="button"
                   className="home-step"
                   aria-label="Більше на 5 хвилин"
-                  disabled={running || duration >= FOCUS_MAX}
+                  disabled={Boolean(focusSession) || duration >= FOCUS_MAX}
                   onClick={() => changeDuration(FOCUS_STEP)}
                 >
                   +

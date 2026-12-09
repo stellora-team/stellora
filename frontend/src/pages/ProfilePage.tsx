@@ -6,6 +6,8 @@ import {
   getCurrentUser,
   type UserProfile,
 } from '../services/authService';
+import { fetchAllTasks } from '../services/homeService';
+import { loadFocusHistory } from '../services/focusService';
 import './ProfilePage.css';
 
 type NavKey =
@@ -41,9 +43,7 @@ type DashboardHabits = {
   completedTodayCount: number;
 };
 
-type TaskLite = { done: boolean };
-type HabitLite = { doneDates: string[] };
-type FocusLite = { date: string; minutes: number };
+type TaskSummary = { total: number; done: number };
 
 const DARK = '#12103a';
 
@@ -269,6 +269,8 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
   const profileKey = `stellora:${scope}:profile`;
   const [email, setEmail] = useState(userEmail || stored.email);
   const [dashboardHabits, setDashboardHabits] = useState<DashboardHabits | null>(null);
+  const [taskSummary, setTaskSummary] = useState<TaskSummary>({ total: 0, done: 0 });
+  const [focusMinutes, setFocusMinutes] = useState(0);
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
 
@@ -320,6 +322,27 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
         }>('/api/dashboard');
         if (active) {
           setDashboardHabits(dashboard.habits);
+        }
+
+        const [tasks, focusHistory] = await Promise.all([
+          fetchAllTasks().catch(() => null),
+          loadFocusHistory(),
+        ]);
+        if (active) {
+          if (tasks) {
+            setTaskSummary({
+              total: tasks.length,
+              done: tasks.filter(
+                (task) => task.status === 'Completed' || Boolean(task.completedAtUtc),
+              ).length,
+            });
+          }
+          const monthStart = Date.parse(toISO(addDays(new Date(), -29)));
+          setFocusMinutes(
+            focusHistory
+              .filter((item) => Date.parse(item.startedAt) >= monthStart)
+              .reduce((sum, item) => sum + item.elapsedMin, 0),
+          );
         }
       } catch (error) {
         if (active) {
@@ -410,26 +433,16 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
   const displayName = profile.username || 'Користувач';
 
   const stats = useMemo(() => {
-    const tasks = readJSON<TaskLite[]>(`stellora:${scope}:tasks`, []);
-    const habits = readJSON<HabitLite[]>(`stellora:${scope}:habits`, []);
-    const focus = readJSON<FocusLite[]>(`stellora:${scope}:focus`, []);
-
-    const now = new Date();
-    const weekAgo = toISO(addDays(now, -6));
-    const monthAgo = toISO(addDays(now, -29));
-
-    const minutes = focus.filter((f) => f.date >= monthAgo).reduce((sum, f) => sum + f.minutes, 0);
-    const hours = Math.round((minutes / 60) * 10) / 10;
+    const hours = Math.round((focusMinutes / 60) * 10) / 10;
 
     return {
-      tasksTotal: tasks.length,
-      tasksDone: tasks.filter((t) => t.done).length,
-      habitsTotal: dashboardHabits?.totalCount ?? habits.length,
-      habitsActive: dashboardHabits?.completedTodayCount ??
-        habits.filter((h) => h.doneDates.some((d) => d >= weekAgo)).length,
+      tasksTotal: taskSummary.total,
+      tasksDone: taskSummary.done,
+      habitsTotal: dashboardHabits?.totalCount ?? 0,
+      habitsActive: dashboardHabits?.completedTodayCount ?? 0,
       hours: hours.toLocaleString('uk-UA'),
     };
-  }, [dashboardHabits, scope]);
+  }, [dashboardHabits, taskSummary, focusMinutes]);
 
   function go(key: NavKey) {
     if (key === 'main') {

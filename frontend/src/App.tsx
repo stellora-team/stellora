@@ -7,6 +7,7 @@ import PlannerPage from './pages/PlannerPage';
 import ProfilePage from './pages/ProfilePage';
 import DiaryPage from './pages/DiaryPage';
 import HabitsPage from './pages/HabitsPage';
+import FocusPage from './pages/FocusPage';
 import SpacePage from './pages/SpacePage';
 import { getCurrentUser, logoutUser, type UserProfile } from './services/authService';
 import logoIcon from './assets/icons/logo.svg';
@@ -23,6 +24,7 @@ type AuthPage =
   | 'planner'
   | 'statistics'
   | 'diary'
+  | 'focus'
   | 'space';
 type AppNavigationDestination =
   | 'home'
@@ -113,7 +115,7 @@ function App() {
         setPage('statistics');
         break;
       case 'focus':
-      case 'space':
+        setPage('focus');
         break;
     }
   }
@@ -193,6 +195,10 @@ function App() {
         onNavigate={handlePageNavigate}
       />
     );
+  }
+
+  if (page === 'focus' && user) {
+    return <FocusPage onNavigate={handlePageNavigate} />;
   }
 
   if (page === 'space' && user) {
