@@ -1,2 +1,29 @@
-
+# .NET
+**/bin/
+**/obj/
+.vs/
 .idea/
+*.user
+*.suo
+TestResults/
+
+# Frontend dependencies and build output
+node_modules/
+dist/
+
+# Local secrets
+.env
+.env.production
+.env.*
+!.env.example
+appsettings.Local.json
+compose.server.yaml
+
+# Database backups
+*.dump
+stellora-repair.sql
+pending.sql
+
+# OS files
+.DS_Store
+Thumbs.db
