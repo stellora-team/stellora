@@ -13,6 +13,7 @@ import { getCurrentUser, logoutUser, type UserProfile } from './services/authSer
 import logoIcon from './assets/icons/logo.svg';
 import './App.css';
 import StatisticsPage from './pages/StatisticsPage';
+import { uk } from './locales/uk';
 
 type AuthPage =
   | 'login'
@@ -61,8 +62,8 @@ function App() {
         if (!active) return;
         setAuthNotice(
           error instanceof Error
-            ? `Не вдалося перевірити сесію: ${error.message}`
-            : 'Не вдалося перевірити сесію.',
+            ? `${uk.auth.sessionCheckFailedWithReason} ${error.message}`
+            : uk.auth.sessionCheckFailed,
         );
         setPage('login');
       })
@@ -82,8 +83,8 @@ function App() {
     } catch (error) {
       notice =
         error instanceof Error
-          ? `Не вдалося завершити сесію на сервері: ${error.message}`
-          : 'Не вдалося завершити сесію на сервері.';
+          ? `${uk.auth.logoutFailedWithReason} ${error.message}`
+          : uk.auth.logoutFailed;
     } finally {
       setUser(null);
       setAuthNotice(notice);
@@ -123,7 +124,7 @@ function App() {
   if (checkingSession) {
     return (
       <main className="app-loading" role="status">
-        Перевіряємо сесію…
+        {uk.states.checkingSession}
       </main>
     );
   }
@@ -227,10 +228,10 @@ function App() {
           <span>Stellora</span>
         </a>
 
-        <nav className="stellora-nav" aria-label="Головна навігація">
-          <a href="#home">На головну</a>
-          <a href="#features">Можливості</a>
-          <a href="#about">Про нас</a>
+        <nav className="stellora-nav" aria-label={uk.navigation.primary}>
+          <a href="#home">{uk.actions.backHome}</a>
+          <a href="#features">{uk.landing.navFeatures}</a>
+          <a href="#about">{uk.landing.navAbout}</a>
         </nav>
 
         <button
@@ -238,7 +239,7 @@ function App() {
           type="button"
           onClick={() => setPage('login')}
         >
-          Увійти
+          {uk.auth.login}
         </button>
       </header>
 
@@ -246,13 +247,12 @@ function App() {
         <div className="stellora-intro">
           <h1 className="intro-brand">Stellora</h1>
           <h2 className="intro-title">
-            Твій особистий
+            {uk.landing.introTitle}
             <br />
-            космос розвитку
+            {uk.landing.introSubtitle}
           </h2>
           <p className="intro-text">
-            Плануй. Розвивай звички. Досягай цілей. Створи свою унікальну
-            галактику.
+            {uk.landing.introDescription}
           </p>
         </div>
 

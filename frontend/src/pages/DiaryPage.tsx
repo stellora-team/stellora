@@ -11,6 +11,7 @@ import bannerImage from '../assets/images/planner-banner.png';
 import emptyImage from '../assets/images/diary-empty.png';
 import moodChartEmptyImage from '../assets/images/diary-mood-chart-empty.png';
 import moodHistoryEmptyImage from '../assets/images/diary-mood-history-empty.png';
+import { uk } from '../locales/uk';
 
 export type NavId =
   | 'home'
@@ -108,20 +109,7 @@ const moodApi = {
   },
 };
 
-const MONTHS_GENITIVE = [
-  'січня',
-  'лютого',
-  'березня',
-  'квітня',
-  'травня',
-  'червня',
-  'липня',
-  'серпня',
-  'вересня',
-  'жовтня',
-  'листопада',
-  'грудня',
-];
+const MONTHS_GENITIVE = uk.calendar.monthsGenitive;
 
 function pad(value: number): string {
   return String(value).padStart(2, '0');
@@ -143,7 +131,7 @@ function noteDate(note: NoteResponse): Date | null {
   return parseUtc(note.updatedAtUtc) ?? parseUtc(note.createdAtUtc);
 }
 
-function plural(count: number, forms: [string, string, string]): string {
+function plural(count: number, forms: readonly [string, string, string]): string {
   const mod10 = count % 10;
   const mod100 = count % 100;
   if (mod10 === 1 && mod100 !== 11) return forms[0];
@@ -157,12 +145,12 @@ function dayStart(date: Date): number {
 
 function formatNoteDate(note: NoteResponse): string {
   const date = noteDate(note);
-  if (!date) return 'Дата невідома';
+  if (!date) return uk.diary.invalidDate;
   const diffDays = Math.round((dayStart(new Date()) - dayStart(date)) / 86_400_000);
   const time = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 
-  if (diffDays === 0) return `Сьогодні, ${time}`;
-  if (diffDays === 1) return `Учора, ${time}`;
+  if (diffDays === 0) return `${uk.states.today}, ${time}`;
+  if (diffDays === 1) return `${uk.states.yesterday}, ${time}`;
   return `${date.getDate()} ${MONTHS_GENITIVE[date.getMonth()]}`;
 }
 
@@ -176,7 +164,7 @@ function formatMoodDate(recordedOn: string): string {
     parts[2] < 1 ||
     parts[2] > 31
   ) {
-    return 'Дата невідома';
+    return uk.diary.invalidDate;
   }
   const [year, month, day] = parts;
   const date = new Date(year, month - 1, day);
@@ -185,12 +173,12 @@ function formatMoodDate(recordedOn: string): string {
     date.getMonth() !== month - 1 ||
     date.getDate() !== day
   ) {
-    return 'Дата невідома';
+    return uk.diary.invalidDate;
   }
   const diffDays = Math.round((dayStart(new Date()) - dayStart(date)) / 86_400_000);
 
-  if (diffDays === 0) return 'Сьогодні';
-  if (diffDays === 1) return 'Учора';
+  if (diffDays === 0) return uk.states.today;
+  if (diffDays === 1) return uk.states.yesterday;
   return `${day} ${MONTHS_GENITIVE[month - 1]}`;
 }
 
@@ -199,14 +187,14 @@ function notePreview(content: string): string {
     .split('\n')
     .map((part) => part.trim())
     .find(Boolean);
-  return line ?? 'Без тексту';
+  return line ?? uk.diary.noteNotFound;
 }
 
 function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
-    if (error.status === 401) return 'Сесію завершено. Увійдіть знову.';
+    if (error.status === 401) return uk.diary.noteAuthExpired;
     if (error.status === 400 || error.status === 422) {
-      return 'Перевірте назву та текст нотатки.';
+      return uk.diary.invalidNote;
     }
   }
   if (error instanceof Error && error.message) return error.message;
@@ -215,21 +203,21 @@ function errorMessage(error: unknown, fallback: string): string {
 
 function moodErrorText(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 401) return 'Сесію завершено. Увійди знову';
+    if (error.status === 401) return uk.diary.noteAuthExpired;
   }
   if (error instanceof Error && error.message) return error.message;
-  return 'Спробуй ще раз';
+  return uk.actions.retry;
 }
 
-const SAVE_ERROR = 'Не вдалося зберегти нотатку. Спробуйте ще раз';
-const DISCARD_CONFIRM = 'Є незбережені зміни. Відкинути їх?';
+const SAVE_ERROR = uk.diary.saveError;
+const DISCARD_CONFIRM = uk.diary.discardChanges;
 
 const MOODS = [
-  { score: 5, label: 'Чудово', color: '#F5CE4E' },
-  { score: 4, label: 'Добре', color: '#39D6AD' },
-  { score: 3, label: 'Нейтрально', color: '#FFAB56' },
-  { score: 2, label: 'Втомлено', color: '#F45E97' },
-  { score: 1, label: 'Сумно', color: '#7775D5' },
+  { score: 5, label: uk.home.moods.great, color: '#F5CE4E' },
+  { score: 4, label: uk.home.moods.good, color: '#39D6AD' },
+  { score: 3, label: uk.home.moods.neutral, color: '#FFAB56' },
+  { score: 2, label: uk.home.moods.tired, color: '#F45E97' },
+  { score: 1, label: uk.home.moods.sad, color: '#7775D5' },
 ];
 
 const MOUTH_PROPS = {
@@ -292,7 +280,7 @@ function MoodFace({
   );
 }
 
-const WEEK_LABELS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+const WEEK_LABELS = uk.calendar.weekdaysShort;
 
 function currentWeek(): { iso: string; label: string; future: boolean }[] {
   const today = new Date();
@@ -350,7 +338,7 @@ function MoodChart({ moods }: { moods: MoodResponse[] }) {
       className="diary-chart-svg"
       viewBox="0 0 600 176"
       role="img"
-      aria-label="Настрій за тиждень"
+      aria-label={uk.diary.moodForWeek}
     >
       {MOODS.map((mood) => (
         <g key={mood.score}>
@@ -579,14 +567,14 @@ function SparkIcon({ className }: { className?: string }) {
 }
 
 const NAV_ITEMS: { id: NavId; label: string; icon: IconName }[] = [
-  { id: 'home', label: 'Головна', icon: 'home' },
-  { id: 'goals', label: 'Цілі', icon: 'goals' },
-  { id: 'planner', label: 'Планувальник', icon: 'planner' },
-  { id: 'habits', label: 'Звички', icon: 'habits' },
-  { id: 'focus', label: 'Фокус', icon: 'focus' },
-  { id: 'space', label: 'Космос', icon: 'space' },
-  { id: 'statistics', label: 'Статистика', icon: 'statistics' },
-  { id: 'daily', label: 'Щоденник', icon: 'daily' },
+  { id: 'home', label: uk.navigation.home, icon: 'home' },
+  { id: 'goals', label: uk.navigation.goals, icon: 'goals' },
+  { id: 'planner', label: uk.navigation.planner, icon: 'planner' },
+  { id: 'habits', label: uk.navigation.habits, icon: 'habits' },
+  { id: 'focus', label: uk.navigation.focus, icon: 'focus' },
+  { id: 'space', label: uk.navigation.space, icon: 'space' },
+  { id: 'statistics', label: uk.navigation.statistics, icon: 'statistics' },
+  { id: 'daily', label: uk.navigation.diary, icon: 'daily' },
 ];
 
 export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
@@ -629,7 +617,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
       setLoadState('ready');
     } catch (error) {
       reportError(error);
-      setLoadError(errorMessage(error, 'Не вдалося завантажити нотатки.'));
+      setLoadError(errorMessage(error, uk.diary.loadNotesError));
       setLoadState('error');
     }
   }
@@ -776,7 +764,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
     if (saving || mode.kind === 'idle') return;
 
     if (!title.trim()) {
-      setFormError('Введіть назву нотатки.');
+      setFormError(uk.diary.noteTitleRequired);
       setSaveFailed(false);
       return;
     }
@@ -827,7 +815,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
       setConfirmingDelete(false);
     } catch (error) {
       reportError(error);
-      setDeleteError(errorMessage(error, 'Не вдалося видалити нотатку. Спробуйте ще раз.'));
+      setDeleteError(errorMessage(error, uk.diary.deleteError));
     } finally {
       setDeleting(false);
     }
@@ -844,14 +832,14 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
       await loadMoods(true);
       setToast({
         type: 'success',
-        title: 'Настрій успішно збережено!',
-        text: 'Твій запис додано до історії настрою.',
+        title: uk.diary.moodSaved,
+        text: uk.diary.moodSavedText,
       });
     } catch (error) {
       reportError(error);
       setToast({
         type: 'error',
-        title: 'Не вдалося зберегти настрій',
+        title: uk.diary.moodSaveError,
         text: moodErrorText(error),
       });
     } finally {
@@ -861,10 +849,10 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
 
   const hasNotes = notes.length > 0;
   const saveLabel = saveFailed
-    ? 'Спробувати зберегти ще раз'
+    ? uk.diary.saveAgain
     : mode.kind === 'create'
-      ? 'Зберегти'
-      : 'Зберегти зміни';
+      ? uk.actions.save
+      : uk.actions.saveChanges;
 
   return (
     <main className="diary-page">
@@ -876,7 +864,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
       </header>
 
       <div className="diary-shell">
-        <aside className="diary-sidebar" aria-label="Головне меню">
+        <aside className="diary-sidebar" aria-label={uk.navigation.mainMenu}>
           <nav className="diary-nav">
             {NAV_ITEMS.map((item) => (
               <button
@@ -900,7 +888,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
             onClick={() => onNavigate?.('profile')}
           >
             <Icon name="user" className="diary-nav-icon" />
-            <span>Профіль</span>
+            <span>{uk.navigation.profile}</span>
           </button>
         </aside>
 
@@ -910,12 +898,12 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
             style={{ backgroundImage: `url(${bannerImage})` }}
           >
             <Icon name="daily" className="diary-banner-icon" />
-            <h1>Щоденник</h1>
+            <h1>{uk.diary.title}</h1>
           </section>
 
           <div className={`diary-content${tab === 'mood' ? ' is-mood' : ''}`}>
             <div className="diary-toolbar">
-              <div className="diary-tabs" role="tablist" aria-label="Розділи щоденника">
+              <div className="diary-tabs" role="tablist" aria-label={uk.navigation.diary}>
                 <button
                   type="button"
                   role="tab"
@@ -923,7 +911,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
                   className={`diary-tab${tab === 'notes' ? ' is-active' : ''}`}
                   onClick={() => handleTabChange('notes')}
                 >
-                  Нотатки
+                  {uk.diary.notes}
                 </button>
                 <button
                   type="button"
@@ -932,26 +920,26 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
                   className={`diary-tab${tab === 'mood' ? ' is-active' : ''}`}
                   onClick={() => handleTabChange('mood')}
                 >
-                  Настрій
+                  {uk.diary.mood}
                 </button>
               </div>
 
               {tab === 'notes' && (
                 <button type="button" className="diary-new-button" onClick={handleNewNote}>
                   <Icon name="plus" className="diary-new-icon" />
-                  <span>Нова нотатка</span>
+                  <span>{uk.diary.newNote}</span>
                 </button>
               )}
             </div>
 
             {tab === 'notes' && (
-              <section className="diary-panel diary-list-panel" aria-label="Список нотаток">
+              <section className="diary-panel diary-list-panel" aria-label={uk.diary.noteList}>
                 <label className="diary-search">
                   <Icon name="search" className="diary-search-icon" />
                   <input
                     type="search"
-                    placeholder="Пошук нотаток..."
-                    aria-label="Пошук нотаток"
+                    placeholder={uk.diary.noteSearchPlaceholder}
+                    aria-label={uk.diary.search}
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                   />
@@ -960,11 +948,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
                 <div className="diary-list-meta">
                   <span>
                     <strong>{loadState === 'ready' ? visibleNotes.length : 0}</strong>{' '}
-                    {plural(loadState === 'ready' ? visibleNotes.length : 0, [
-                      'нотатка',
-                      'нотатки',
-                      'нотаток',
-                    ])}
+                    {plural(loadState === 'ready' ? visibleNotes.length : 0, uk.diary.noteCount)}
                   </span>
 
                   <button
@@ -973,34 +957,34 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
                     onClick={() => setNewestFirst((current) => !current)}
                   >
                     <Icon name="sort" className="diary-sort-icon" />
-                    {newestFirst ? 'Новіші зверху' : 'Старіші зверху'}
+                    {newestFirst ? uk.diary.sortNewest : uk.diary.sortOldest}
                   </button>
                 </div>
 
                 {loadState === 'loading' && (
-                  <p className="diary-list-state">Завантаження…</p>
+                  <p className="diary-list-state">{uk.diary.loading}</p>
                 )}
 
                 {loadState === 'error' && (
                   <div className="diary-list-state">
                     <strong>{loadError}</strong>
                     <button type="button" className="diary-link-button" onClick={loadNotes}>
-                      Спробувати ще раз
+                      {uk.actions.retry}
                     </button>
                   </div>
                 )}
 
                 {loadState === 'ready' && !hasNotes && (
                   <div className="diary-list-state">
-                    <strong>Тут поки немає нотаток ✨</strong>
-                    <span>Збережи свої думки, плани або ідеї</span>
+                    <strong>{uk.diary.emptyNotes}</strong>
+                    <span>{uk.diary.emptyNotesDescription}</span>
                   </div>
                 )}
 
                 {loadState === 'ready' && hasNotes && visibleNotes.length === 0 && (
                   <div className="diary-list-state">
-                    <strong>Нічого не знайдено</strong>
-                    <span>Спробуй змінити запит</span>
+                    <strong>{uk.diary.nothingFound}</strong>
+                    <span>{uk.diary.nothingMatches}</span>
                   </div>
                 )}
 
@@ -1041,15 +1025,13 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
                 <div className="diary-idle-title">
                   <span className="diary-idle-line" />
                   <SparkIcon className="diary-idle-spark" />
-                  <h2>Обери або створи нотатку</h2>
+                  <h2>{uk.diary.emptySelection}</h2>
                   <SparkIcon className="diary-idle-spark" />
                   <span className="diary-idle-line" />
                 </div>
 
                 <p>
-                  Вибери нотатку зі списку або натисни «Нова нотатка»,
-                  <br />
-                  щоб почати працювати.
+                  {uk.diary.chooseNoteHint}
                 </p>
               </section>
             )}
@@ -1060,7 +1042,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
               >
                 <div className="diary-editor-head">
                   <span className="diary-editor-label">
-                    {mode.kind === 'create' ? 'Нова нотатка' : 'Редактор нотатки'}
+                    {mode.kind === 'create' ? uk.diary.newNote : uk.diary.editor}
                   </span>
 
                   {mode.kind === 'edit' && (
@@ -1072,7 +1054,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
                         setConfirmingDelete(true);
                       }}
                     >
-                      Видалити
+                      {uk.actions.delete}
                     </button>
                   )}
                 </div>
@@ -1082,8 +1064,8 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
                   type="text"
                   value={title}
                   maxLength={200}
-                  placeholder="Введіть назву нотатки..."
-                  aria-label="Назва нотатки"
+                  placeholder={uk.diary.noteTitle}
+                  aria-label={uk.diary.noteTitle}
                   onChange={(event) => {
                     setTitle(event.target.value);
                     resetFeedback();
@@ -1103,28 +1085,28 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
                   <textarea
                     className="diary-textarea"
                     value={content}
-                    placeholder="Почніть писати тут..."
-                    aria-label="Текст нотатки"
+                    placeholder={uk.diary.editorPlaceholder}
+                    aria-label={uk.diary.noteText}
                     onChange={(event) => {
                       setContent(event.target.value);
                       resetFeedback();
                     }}
                   />
                   <span className="diary-counter">
-                    {content.length} {plural(content.length, ['символ', 'символи', 'символів'])}
+                    {content.length} {plural(content.length, uk.diary.symbols)}
                   </span>
                 </div>
 
                 <div className="diary-editor-footer">
                   {isDirty && !formError ? (
-                    <span className="diary-dirty-pill">• Є незбережені зміни</span>
+                    <span className="diary-dirty-pill">• {uk.diary.unsavedChanges}</span>
                   ) : (
                     <span />
                   )}
 
                   <div className="diary-editor-actions">
                     <button type="button" className="diary-btn" onClick={handleCancel}>
-                      Скасувати
+                      {uk.actions.cancel}
                     </button>
                     <button
                       type="button"
@@ -1133,7 +1115,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
                       onClick={handleSave}
                     >
                       <Icon name="check" className="diary-btn-icon" />
-                      {saving ? 'Зберігаємо…' : saveLabel}
+                      {saving ? uk.actions.saving : saveLabel}
                     </button>
                   </div>
                 </div>
@@ -1142,11 +1124,11 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
 
             {tab === 'mood' && (
               <>
-                <section className="diary-panel diary-mood-card" aria-label="Запис настрою">
+                <section className="diary-panel diary-mood-card" aria-label={uk.diary.moodEntry}>
                   <div className="diary-mood-head">
                     <div>
-                      <span className="diary-eyebrow">Запис настрою</span>
-                      <h2 className="diary-mood-title">Як ти почуваєшся сьогодні?</h2>
+                      <span className="diary-eyebrow">{uk.diary.moodEntry}</span>
+                      <h2 className="diary-mood-title">{uk.diary.feelingToday}</h2>
                     </div>
 
                     <button
@@ -1156,11 +1138,11 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
                       onClick={handleSaveMood}
                     >
                       <Icon name="check" className="diary-mood-save-icon" />
-                      {moodBusy ? 'Зберігаємо…' : 'Зберегти настрій'}
+                      {moodBusy ? uk.actions.saving : uk.home.saveMood}
                     </button>
                   </div>
 
-                  <div className="diary-mood-options" role="radiogroup" aria-label="Настрій">
+                  <div className="diary-mood-options" role="radiogroup" aria-label={uk.diary.mood}>
                     {MOODS.map((item) => {
                       const picked = selectedMood === item.score;
                       const stateClass = picked
@@ -1195,21 +1177,21 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
                 {moodsEmpty ? (
                   <section
                     className="diary-panel diary-mood-chart is-empty"
-                    aria-label="Динаміка настрою"
+                    aria-label={uk.diary.moodDynamics}
                   >
                     <img src={moodChartEmptyImage} alt="" />
-                    <p>Графік настрою з’явиться після першого запису</p>
+                    <p>{uk.diary.moodChart}</p>
                   </section>
                 ) : (
-                  <section className="diary-panel diary-mood-chart" aria-label="Динаміка настрою">
-                    <span className="diary-eyebrow">Динаміка настрою</span>
-                    <h3 className="diary-chart-title">Настрій за тиждень</h3>
+                  <section className="diary-panel diary-mood-chart" aria-label={uk.diary.moodDynamics}>
+                    <span className="diary-eyebrow">{uk.diary.moodDynamics}</span>
+                    <h3 className="diary-chart-title">{uk.diary.moodWeekLabel}</h3>
 
                     {moodState === 'loading' && (
-                      <p className="diary-mood-hint">Завантаження…</p>
+                      <p className="diary-mood-hint">{uk.diary.loading}</p>
                     )}
                     {moodState === 'error' && (
-                      <p className="diary-mood-hint">Дані настрою зараз недоступні.</p>
+                      <p className="diary-mood-hint">{uk.diary.moodUnavailable}</p>
                     )}
                     {moodState === 'idle' && <MoodChart moods={moods} />}
                   </section>
@@ -1217,31 +1199,31 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
 
                 <section
                   className={`diary-panel diary-mood-history-card${moodsEmpty ? ' is-empty' : ''}`}
-                  aria-label="Історія настрою"
+                  aria-label={uk.diary.moodHistory}
                 >
                   {moodsEmpty ? (
                     <div className="diary-mood-history-empty">
                       <img src={moodHistoryEmptyImage} alt="" />
-                      <h3>Твоя історія настрою ще порожня</h3>
-                      <p>Обери як ти почуваєшся сьогодні і тут з’явиться перший запис</p>
+                      <h3>{uk.diary.emptyMoodHistory}</h3>
+                      <p>{uk.diary.moodEmptyHint}</p>
                     </div>
                   ) : (
                     <>
-                      <span className="diary-eyebrow">Історія настрою</span>
-                      <h2 className="diary-mood-subtitle">Останні записи</h2>
+                      <span className="diary-eyebrow">{uk.diary.moodHistory}</span>
+                      <h2 className="diary-mood-subtitle">{uk.diary.recentEntries}</h2>
 
                       {moodState === 'loading' && (
-                        <p className="diary-mood-hint">Завантаження…</p>
+                        <p className="diary-mood-hint">{uk.diary.loading}</p>
                       )}
                       {moodState === 'error' && (
                         <p className="diary-mood-hint">
-                          Не вдалося завантажити настрій.{' '}
+                          {uk.diary.loadMoodError}{' '}
                           <button
                             type="button"
                             className="diary-link-button"
                             onClick={() => void loadMoods()}
                           >
-                            Спробувати ще раз
+                            {uk.actions.retry}
                           </button>
                         </p>
                       )}
@@ -1291,7 +1273,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
           <button
             type="button"
             className="diary-toast-close"
-            aria-label="Закрити"
+            aria-label={uk.actions.close}
             onClick={() => setToast(null)}
           >
             <Icon name="close" />
@@ -1318,11 +1300,11 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
               <Icon name="trash" />
             </span>
 
-            <h2 id="diary-confirm-title">Видалити нотатку?</h2>
+            <h2 id="diary-confirm-title">{uk.diary.deleteNote}</h2>
             <p className="diary-confirm-text">
-              Ви впевнені, що хочеш видалити нотатку «{activeNote?.title ?? title}»?
+              {uk.diary.deleteNotePrompt} «{activeNote?.title ?? title}»?
             </p>
-            <p className="diary-confirm-warning">Цю дію буде неможливо скасувати.</p>
+            <p className="diary-confirm-warning">{uk.diary.deleteConfirmation}</p>
 
             {deleteError && (
               <p className="diary-confirm-error" role="alert">
@@ -1337,7 +1319,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
                 disabled={deleting}
                 onClick={() => setConfirmingDelete(false)}
               >
-                Скасувати
+                {uk.actions.cancel}
               </button>
               <button
                 type="button"
@@ -1345,7 +1327,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
                 disabled={deleting}
                 onClick={handleConfirmDelete}
               >
-                {deleting ? 'Видаляємо…' : 'Видалити'}
+                {deleting ? uk.actions.deleting : uk.actions.delete}
               </button>
             </div>
           </div>

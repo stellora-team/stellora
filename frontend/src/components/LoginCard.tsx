@@ -8,6 +8,7 @@ import {
 import './LoginCard.css';
 import googleIcon from '../assets/icons/google.svg';
 import logoIcon from '../assets/icons/logo.svg';
+import { uk } from '../locales/uk';
 
 interface LoginCardProps {
   onRegisterClick: () => void;
@@ -164,13 +165,13 @@ export default function LoginCard({
     const nextErrors: FieldErrors = {};
 
     if (!email.trim()) {
-      nextErrors.email = 'Введіть коректну адресу електронної пошти, наприклад name@ukr.net.';
+      nextErrors.email = uk.auth.emailInvalid;
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      nextErrors.email = 'Введіть коректну адресу електронної пошти, наприклад name@ukr.net.';
+      nextErrors.email = uk.auth.emailInvalid;
     }
 
     if (!password) {
-      nextErrors.password = 'Введіть пароль. Це поле обов’язкове.';
+      nextErrors.password = uk.auth.passwordRequired;
     } 
 
     if (Object.keys(nextErrors).length > 0) {
@@ -198,16 +199,16 @@ export default function LoginCard({
 
       const currentUser = await getCurrentUser();
       if (!currentUser) {
-        throw new Error('Не вдалося завантажити профіль. Спробуйте увійти ще раз.');
+        throw new Error(uk.auth.profileLoadFailed);
       }
       onAuthenticated(currentUser);
     } catch (error) {
       setAuthError(
         error instanceof ApiError && error.status === 401
-          ? 'Неправильна пошта або пароль. Перевірте дані та спробуйте ще раз.'
+          ? uk.auth.invalidCredentials
           : error instanceof Error
             ? error.message
-            : 'Не вдалося увійти. Спробуйте ще раз.',
+            : uk.auth.loginFailed,
       );
       setView('error');
     } finally {
@@ -231,7 +232,7 @@ export default function LoginCard({
 
   function handleGoogleLogin() {
     if (loading || isOffline) return;
-    setMessage('Вхід через Google поки не підключено.');
+    setMessage(uk.auth.googleNotReady);
   }
 
   return (
@@ -242,10 +243,10 @@ export default function LoginCard({
           <span>Stellora</span>
         </a>
 
-        <nav className="stellora-nav" aria-label="Головна навігація">
-          <a href="#home">На головну</a>
-          <a href="#features">Можливості</a>
-          <a href="#about">Про нас</a>
+        <nav className="stellora-nav" aria-label={uk.navigation.primary}>
+          <a href="#home">{uk.actions.backHome}</a>
+          <a href="#features">{uk.landing.navFeatures}</a>
+          <a href="#about">{uk.landing.navAbout}</a>
         </nav>
 
         <button
@@ -254,7 +255,7 @@ export default function LoginCard({
           onClick={onRegisterClick}
           disabled={loading}
         >
-          Зареєструватися
+          {uk.auth.register}
         </button>
       </header>
 
@@ -276,8 +277,8 @@ export default function LoginCard({
             <>
               <div className="login-heading">
                 <img className="login-logo-star" src={logoIcon} alt="" />
-                <h2 id="login-title">Увійти в аккаунт</h2>
-                <p>Повернись до своїх цілей✦</p>
+                <h2 id="login-title">{uk.auth.loginHeading}</h2>
+                <p>{uk.auth.loginSubtitle}</p>
               </div>
 
               {view === 'error' && (
@@ -286,7 +287,7 @@ export default function LoginCard({
                     <AlertIcon />
                   </span>
                   <span className="auth-status-copy">
-                    <strong>Не вдалося увійти</strong>
+                    <strong>{uk.auth.loginErrorTitle}</strong>
                     <span>{authError}</span>
                   </span>
                 </div>
@@ -298,10 +299,8 @@ export default function LoginCard({
                     <WifiOffIcon />
                   </span>
                   <span className="auth-status-copy">
-                    <strong>Немає інтернет-з'єднання</strong>
-                    <span>
-                      Перевірте WI-FI або мобільні дані й повторіть вхід. Введені дані збережено.
-                    </span>
+                    <strong>{uk.auth.offlineTitle}</strong>
+                    <span>{uk.auth.offlineDescription}</span>
                   </span>
                 </div>
               )}
@@ -316,7 +315,7 @@ export default function LoginCard({
                 {view === 'validation' && (
                   <div className="validation-summary" role="alert">
                     <AlertIcon />
-                    <span>Перевірте поля, позначені помилкою.</span>
+                    <span>{uk.auth.checkFields}</span>
                   </div>
                 )}
 
@@ -333,8 +332,8 @@ export default function LoginCard({
                       type="email"
                       name="email"
                       autoComplete="email"
-                      placeholder="Email"
-                      aria-label="Email"
+                      placeholder={uk.auth.email}
+                      aria-label={uk.auth.email}
                       aria-invalid={Boolean(errors.email)}
                       aria-describedby={errors.email ? 'email-error' : undefined}
                       value={email}
@@ -371,8 +370,8 @@ export default function LoginCard({
                       type={showPassword ? 'text' : 'password'}
                       name="password"
                       autoComplete="current-password"
-                      placeholder="Пароль"
-                      aria-label="Пароль"
+                      placeholder={uk.auth.password}
+                      aria-label={uk.auth.password}
                       aria-invalid={Boolean(errors.password)}
                       aria-describedby={
                         errors.password ? 'password-error' : undefined
@@ -390,10 +389,10 @@ export default function LoginCard({
                       onClick={() => setShowPassword((current) => !current)}
                       disabled={loading}
                       aria-label={
-                        showPassword ? 'Приховати пароль' : 'Показати пароль'
+                        showPassword ? uk.auth.hidePassword : uk.auth.showPassword
                       }
                     >
-                      {showPassword ? 'Приховати' : 'Показати'}
+                      {showPassword ? uk.auth.hide : uk.auth.show}
                     </button>
                     {errors.password && (
                       <span className="field-alert-icon">
@@ -417,7 +416,7 @@ export default function LoginCard({
                       onChange={(event) => setRememberMe(event.target.checked)}
                       disabled={loading}
                     />
-                    <span>Запам’ятати мене</span>
+                    <span>{uk.auth.rememberMe}</span>
                   </label>
 
                   <button
@@ -426,7 +425,7 @@ export default function LoginCard({
                     onClick={openRecovery}
                     disabled={loading}
                   >
-                    Забули пароль?
+                    {uk.auth.forgotPassword}
                   </button>
                 </div>
 
@@ -440,10 +439,10 @@ export default function LoginCard({
                   )}
                   <span>
                     {loading
-                      ? 'Входимо'
+                      ? uk.auth.loadingLogin
                       : view === 'offline'
-                        ? 'Спробувати знову'
-                        : 'Увійти'}
+                        ? uk.actions.tryAgain
+                        : uk.auth.login}
                   </span>
                   {view === 'offline' && !loading && (
                     <span className="button-icon">
@@ -454,7 +453,7 @@ export default function LoginCard({
 
                 {loading && (
                   <p className="login-loading-hint" role="status">
-                    Перевіряємо дані входу, зачекайте...
+                    {uk.auth.checkingLogin}
                   </p>
                 )}
               </form>
@@ -470,7 +469,7 @@ export default function LoginCard({
                   loading || isOffline ? 'is-loading' : ''
                 }`}
               >
-                <span className="other-login-divider">або</span>
+                <span className="other-login-divider">{uk.auth.or}</span>
 
                 <button
                   className="google-login"
@@ -479,17 +478,17 @@ export default function LoginCard({
                   disabled={loading || isOffline}
                 >
                   <img src={googleIcon} alt="" />
-                  <span>Продовжити з Google</span>
+                  <span>{uk.auth.continueWithGoogle}</span>
                 </button>
 
                 <p className="register-hint">
-                  Ще немає акаунту?
+                  {uk.auth.noAccount}
                   <button
                     type="button"
                     onClick={onRegisterClick}
                     disabled={loading}
                   >
-                    Зареєструватися
+                    {uk.auth.register}
                   </button>
                 </p>
               </div>
@@ -503,11 +502,11 @@ export default function LoginCard({
               </div>
 
               <h2 id="login-title" className="recovery-title">
-                Забули пароль?
+                {uk.auth.forgotPassword}
               </h2>
 
               <p className="recovery-description">
-                Відновлення пароля поки не підтримується сервером. Зверніться до служби підтримки.
+                {uk.auth.recoveryUnavailable}
               </p>
 
               <button
@@ -515,14 +514,14 @@ export default function LoginCard({
                 type="button"
                 onClick={returnToLogin}
               >
-                Повернутися до входу
+                {uk.auth.returnToLogin}
               </button>
 
               
               <div className="security-hint">
                 <span>
-                  Пам’ятайте пароль? Поверніться до входу.<br />
-                  Ваші цілі вже чекають на вас✦
+                  {uk.auth.rememberPassword}<br />
+                  {uk.auth.goalsWaiting}
                 </span>
               </div>
             </div>

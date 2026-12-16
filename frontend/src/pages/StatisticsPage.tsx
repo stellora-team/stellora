@@ -22,6 +22,7 @@ import {
   type StatisticsPeriod,
 } from '../services/statisticsService';
 import './StatisticsPage.css';
+import { uk } from '../locales/uk';
 
 export type NavigationDestination =
   | 'home'
@@ -48,16 +49,16 @@ type StatisticsCategory = {
 };
 
 const STATISTICS_CATEGORIES: StatisticsCategory[] = [
-  { id: null, label: 'Усі категорії', color: '#b8a5e8' },
-  { id: 1, label: "Здоров'я", color: '#ff6b9d' },
-  { id: 2, label: 'Навчання', color: '#5dc9ff' },
-  { id: 3, label: 'Робота', color: '#a77bff' },
-  { id: 6, label: 'Саморозвиток', color: '#c56cff' },
-  { id: 5, label: 'Стосунки', color: '#ff9e67' },
-  { id: 4, label: 'Фінанси', color: '#f5ce4e' },
-  { id: 8, label: 'Побут', color: '#65d6b3' },
-  { id: 9, label: 'Хобі', color: '#65a8ff' },
-  { id: 10, label: 'Гармонія', color: '#d99aff' },
+  { id: null, label: uk.statistics.allCategories, color: '#b8a5e8' },
+  { id: 1, label: uk.categories.health, color: '#ff6b9d' },
+  { id: 2, label: uk.categories.study, color: '#5dc9ff' },
+  { id: 3, label: uk.categories.work, color: '#a77bff' },
+  { id: 6, label: uk.categories.growth, color: '#c56cff' },
+  { id: 5, label: uk.categories.relations, color: '#ff9e67' },
+  { id: 4, label: uk.categories.finance, color: '#f5ce4e' },
+  { id: 8, label: uk.categories.home, color: '#65d6b3' },
+  { id: 9, label: uk.categories.hobby, color: '#65a8ff' },
+  { id: 10, label: uk.categories.harmony, color: '#d99aff' },
 ];
 
 const DARK = '#12103a';
@@ -152,20 +153,20 @@ function Icon({
 type NavKey = 'home' | 'goals' | 'planner' | 'habits' | 'focus' | 'space' | 'statistics' | 'diary' | 'profile';
 
 const NAV: { key: NavKey; label: string; icon: IconName }[] = [
-  { key: 'home', label: 'Головна', icon: 'home' },
-  { key: 'goals', label: 'Цілі', icon: 'book' },
-  { key: 'planner', label: 'Планувальник', icon: 'clipboard' },
-  { key: 'habits', label: 'Звички', icon: 'checkCircle' },
-  { key: 'focus', label: 'Фокус', icon: 'focusFill' },
-  { key: 'space', label: 'Космос', icon: 'star' },
-  { key: 'statistics', label: 'Статистика', icon: 'bars' },
-  { key: 'diary', label: 'Щоденник', icon: 'calendarCheck' },
-  { key: 'profile', label: 'Профіль', icon: 'user' },
+  { key: 'home', label: uk.navigation.home, icon: 'home' },
+  { key: 'goals', label: uk.navigation.goals, icon: 'book' },
+  { key: 'planner', label: uk.navigation.planner, icon: 'clipboard' },
+  { key: 'habits', label: uk.navigation.habits, icon: 'checkCircle' },
+  { key: 'focus', label: uk.navigation.focus, icon: 'focusFill' },
+  { key: 'space', label: uk.navigation.space, icon: 'star' },
+  { key: 'statistics', label: uk.navigation.statistics, icon: 'bars' },
+  { key: 'diary', label: uk.navigation.diary, icon: 'calendarCheck' },
+  { key: 'profile', label: uk.navigation.profile, icon: 'user' },
 ];
 
 function BarChart({ points, maxValue }: { points: ChartPoint[]; maxValue: number }) {
   return (
-    <div className="statistics-bar-chart" role="img" aria-label="Графік активності">
+    <div className="statistics-bar-chart" role="img" aria-label={uk.statistics.activityChart}>
       {points.map((point) => (
         <div className="statistics-bar-column" key={point.label}>
           <span className="statistics-bar-value">{point.value}</span>
@@ -300,7 +301,7 @@ export default function StatisticsPage({ userName, userId, onBack, onNavigate }:
 
       <div className="statistics-body">
         <aside className="statistics-sidebar">
-          <nav aria-label="Основна навігація">
+          <nav aria-label={uk.navigation.primary}>
             {NAV.map((item) => (
               <button
                 className={`statistics-nav-item${item.key === 'statistics' ? ' is-active' : ''}`}
@@ -318,7 +319,7 @@ export default function StatisticsPage({ userName, userId, onBack, onNavigate }:
 
         <main className="statistics-main" aria-busy={isLoading || filterLoading}>
           <section className="statistics-banner">
-            <h1>Статистика</h1>
+            <h1>{uk.statistics.title}</h1>
             <div className="statistics-banner-controls">
               <div className="statistics-category-filter" ref={categoryMenuRef}>
                 <button
@@ -333,7 +334,7 @@ export default function StatisticsPage({ userName, userId, onBack, onNavigate }:
                   <b>⌄</b>
                 </button>
                 {categoryMenuOpen && (
-                  <div className="statistics-category-menu" role="listbox" aria-label="Категорія статистики">
+                  <div className="statistics-category-menu" role="listbox" aria-label={uk.fields.category}>
                     {STATISTICS_CATEGORIES.map((category) => (
                       <button
                         type="button"
@@ -354,7 +355,7 @@ export default function StatisticsPage({ userName, userId, onBack, onNavigate }:
                   </div>
                 )}
               </div>
-              <div className="statistics-periods" role="group" aria-label="Період статистики">
+              <div className="statistics-periods" role="group" aria-label={uk.statistics.periodLabel}>
               {STATISTICS_PERIODS.map((option) => (
                 <button
                   type="button"
@@ -383,8 +384,8 @@ export default function StatisticsPage({ userName, userId, onBack, onNavigate }:
           {filterToast && (
             <div className="statistics-filter-toast" role="alert">
               <span className="statistics-toast-icon">!</span>
-              <div><strong>Не вдалося застосувати фільтр</strong><small>Дані не оновлено. Спробуйте ще раз</small></div>
-              <button type="button" aria-label="Закрити повідомлення" onClick={() => setFilterToast(false)}>×</button>
+              <div><strong>{uk.statistics.filterFailed}</strong><small>{uk.statistics.notUpdated}</small></div>
+              <button type="button" aria-label={uk.actions.close} onClick={() => setFilterToast(false)}>×</button>
             </div>
           )}
         </main>
@@ -397,9 +398,9 @@ function StatisticsLoadError({ onRetry }: { onRetry: () => void }) {
   return (
     <section className="statistics-load-error" role="alert">
       <img className="statistics-load-error-image" src={statisticsLoadErrorImage} alt="" />
-      <h2>Не вдалося завантажити статистику</h2>
-      <p>Сталася помилка під час отримання даних. Спробуйте завантажити статистику ще раз</p>
-      <button type="button" onClick={onRetry}>Спробувати ще раз</button>
+      <h2>{uk.statistics.loadFailed}</h2>
+      <p>{uk.statistics.loadFailedDescription}</p>
+      <button type="button" onClick={onRetry}>{uk.actions.retry}</button>
     </section>
   );
 }
@@ -419,53 +420,53 @@ function StatisticsContent({
 
   return (
     <>
-      <p className="statistics-greeting">Показники для {userName}</p>
+      <p className="statistics-greeting">{uk.statistics.greeting} {userName}</p>
 
-      <section className="statistics-summary" aria-label="Зведені показники">
+      <section className="statistics-summary" aria-label={uk.statistics.summary}>
         <article className="statistics-summary-card">
           <span className="statistics-summary-icon"><img src={tasksSummaryIcon} alt="" /></span>
-          <div><span>Завдання</span><strong>{data.summary.tasks.value}</strong><small>{data.summary.tasks.completion}% виконано</small></div>
+          <div><span>{uk.statistics.tasks}</span><strong>{data.summary.tasks.value}</strong><small>{data.summary.tasks.completion}% {uk.statistics.completedHint}</small></div>
         </article>
         <article className="statistics-summary-card">
           <span className="statistics-summary-icon"><img src={habitsSummaryIcon} alt="" /></span>
-          <div><span>Звички</span><strong>{data.summary.habits}</strong><small>активних</small></div>
+          <div><span>{uk.navigation.habits}</span><strong>{data.summary.habits}</strong><small>{uk.statistics.active}</small></div>
         </article>
         <article className="statistics-summary-card">
           <span className="statistics-summary-icon"><img src={goalsSummaryIcon} alt="" /></span>
-          <div><span>Цілі</span><strong>{data.summary.goals}</strong><small>в процесі</small></div>
+          <div><span>{uk.navigation.goals}</span><strong>{data.summary.goals}</strong><small>{uk.statistics.inProgress}</small></div>
         </article>
         <article className="statistics-summary-card">
           <span className="statistics-summary-icon"><img src={focusSummaryIcon} alt="" /></span>
-          <div><span>Фокус сесії</span><strong>{data.summary.focusHours} год</strong><small>{period === '7d' ? 'цього тижня' : 'за період'}</small></div>
+          <div><span>{uk.statistics.focusSessions}</span><strong>{data.summary.focusHours} {uk.statistics.hoursUnit}</strong><small>{period === '7d' ? uk.statistics.thisWeek : uk.statistics.forPeriod}</small></div>
         </article>
       </section>
 
       <section className="statistics-grid">
         <article className="statistics-card statistics-task-card">
-          <h2>Завдання</h2>
+          <h2>{uk.statistics.tasks}</h2>
           <div className="statistics-task-content">
             <div className="statistics-donut-wrap">
-              <svg className="statistics-donut" viewBox="0 0 120 120" aria-label={`${data.summary.tasks.completion}% завдань виконано`} role="img">
+              <svg className="statistics-donut" viewBox="0 0 120 120" aria-label={`${data.summary.tasks.completion}% ${uk.statistics.tasks.toLocaleLowerCase('uk-UA')} ${uk.statistics.completed.toLocaleLowerCase('uk-UA')}`} role="img">
                 <circle className="statistics-donut-track" cx="60" cy="60" r="44" pathLength="100" />
                 <circle className="statistics-donut-progress" cx="60" cy="60" r="44" pathLength="100" strokeDasharray={`${data.summary.tasks.completion} ${100 - data.summary.tasks.completion}`} />
               </svg>
-              <div className="statistics-donut-label"><strong>{data.summary.tasks.completion}%</strong><span>{data.taskBreakdown.completed} із {totalTasks}</span></div>
+              <div className="statistics-donut-label"><strong>{data.summary.tasks.completion}%</strong><span>{data.taskBreakdown.completed} {uk.statistics.countConnector} {totalTasks}</span></div>
             </div>
             <div className="statistics-legend">
-              <div><i className="legend-done" />Виконано <b>{data.taskBreakdown.completed}</b></div>
-              <div><i className="legend-progress" />В процесі <b>{data.taskBreakdown.inProgress}</b></div>
-              <div><i className="legend-idle" />Не розпочато <b>{data.taskBreakdown.notStarted}</b></div>
+              <div><i className="legend-done" />{uk.statistics.completed} <b>{data.taskBreakdown.completed}</b></div>
+              <div><i className="legend-progress" />{uk.goals.activeStatus} <b>{data.taskBreakdown.inProgress}</b></div>
+              <div><i className="legend-idle" />{uk.statistics.notStarted} <b>{data.taskBreakdown.notStarted}</b></div>
             </div>
           </div>
         </article>
 
         <article className="statistics-card">
-          <h2>Звички</h2>
+          <h2>{uk.navigation.habits}</h2>
           <BarChart points={data.habits} maxValue={maxHabits} />
         </article>
 
         <article className="statistics-card statistics-goals-card">
-          <h2>Цілі</h2>
+          <h2>{uk.navigation.goals}</h2>
           <div className="statistics-goals">
             {data.goals.map((goal) => (
               <div className="statistics-goal" key={goal.title}>
@@ -477,7 +478,7 @@ function StatisticsContent({
         </article>
 
         <article className="statistics-card">
-          <h2>Фокус</h2>
+          <h2>{uk.navigation.focus}</h2>
           <BarChart points={data.focus} maxValue={maxFocus} />
         </article>
       </section>
@@ -488,7 +489,7 @@ function StatisticsContent({
 function LoadingStatistics() {
   return (
     <>
-      <section className="statistics-summary" aria-label="Завантаження показників">
+      <section className="statistics-summary" aria-label={uk.statistics.loadingMetrics}>
         {Array.from({ length: 4 }, (_, index) => (
           <article className="statistics-summary-card statistics-skeleton-card" key={index}>
             <span className="statistics-skeleton statistics-skeleton-icon" />
@@ -501,7 +502,7 @@ function LoadingStatistics() {
         ))}
       </section>
 
-      <section className="statistics-grid" aria-label="Завантаження графіків">
+      <section className="statistics-grid" aria-label={uk.statistics.loadingCharts}>
         {Array.from({ length: 4 }, (_, index) => (
           <article className="statistics-card statistics-skeleton-chart" key={index}>
             <span className="statistics-skeleton statistics-skeleton-heading" />
@@ -521,31 +522,31 @@ const EMPTY_CARDS: {
   action: string;
   destination: NavKey;
 }[] = [
-  { image: emptyTasksImage, icon: '✓', title: 'Ще немає завдань', text: 'Створіть перше завдання, щоб побачити свій прогрес.', action: 'Створити завдання', destination: 'home' },
-  { image: emptyHabitsImage, icon: '●', title: 'Ще немає звичок', text: 'Додайте звичку та відмічайте виконання. Тут буде ваша регулярність.', action: 'Створити звичку', destination: 'home' },
-  { image: emptyGoalsImage, icon: '◎', title: 'Ваші цілі ще попереду', text: 'Додайте першу ціль, щоб стежити за її досягненням.', action: 'Створити ціль', destination: 'home' },
-  { image: emptyFocusImage, icon: '◷', title: 'Ще немає сесій фокусу', text: 'Почніть першу сесію. Тут з’явиться час зосередженої роботи.', action: 'Почати сесію', destination: 'home' },
+  { image: emptyTasksImage, icon: '✓', title: uk.statistics.noTasks, text: uk.statistics.emptyTasksDescription, action: uk.statistics.createTask, destination: 'home' },
+  { image: emptyHabitsImage, icon: '●', title: uk.statistics.noHabits, text: uk.statistics.emptyHabitsDescription, action: uk.statistics.createHabit, destination: 'home' },
+  { image: emptyGoalsImage, icon: '◎', title: uk.statistics.noGoals, text: uk.statistics.emptyGoalsDescription, action: uk.statistics.createGoal, destination: 'home' },
+  { image: emptyFocusImage, icon: '◷', title: uk.statistics.noFocus, text: uk.statistics.emptyFocusDescription, action: uk.statistics.startSession, destination: 'home' },
 ];
 
 function EmptyStatistics({ onNavigate }: { onNavigate: (destination: NavKey) => void }) {
   return (
     <>
-      <section className="statistics-summary" aria-label="Порожні показники">
+      <section className="statistics-summary" aria-label={uk.statistics.emptyMetrics}>
         {[
-          ['Завдання', '0', 'виконано'],
-          ['Звички', '0', 'активних'],
-          ['Цілі', '0', 'в процесі'],
-          ['Фокус сесії', '0 год', 'за період'],
+          [uk.statistics.tasks, '0', uk.statistics.completedHint],
+          [uk.navigation.habits, '0', uk.statistics.active],
+          [uk.navigation.goals, '0', uk.statistics.inProgress],
+          [uk.statistics.focusSessions, `0 ${uk.statistics.hoursUnit}`, uk.statistics.forPeriod],
         ].map(([label, value, hint]) => (
           <article className="statistics-summary-card" key={label}>
             <span className="statistics-summary-icon">
               <img
                 src={
-                  label === 'Завдання'
+                  label === uk.statistics.tasks
                     ? tasksSummaryIcon
-                    : label === 'Звички'
+                    : label === uk.navigation.habits
                       ? habitsSummaryIcon
-                      : label === 'Цілі'
+                      : label === uk.navigation.goals
                         ? goalsSummaryIcon
                         : focusSummaryIcon
                 }
@@ -557,7 +558,7 @@ function EmptyStatistics({ onNavigate }: { onNavigate: (destination: NavKey) => 
         ))}
       </section>
 
-      <section className="statistics-empty-grid" aria-label="Почніть користуватися Stellora">
+      <section className="statistics-empty-grid" aria-label={uk.statistics.startUsing}>
         {EMPTY_CARDS.map((card) => (
           <article className="statistics-empty-card" key={card.title}>
             <img className="statistics-empty-image" src={card.image} alt="" />

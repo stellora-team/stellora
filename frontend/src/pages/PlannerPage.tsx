@@ -22,6 +22,7 @@ import './PlannerPage.css';
 import logoIcon from '../assets/icons/logo.svg';
 import bannerImage from '../assets/images/planner-banner.png';
 import emptyImage from '../assets/images/planner-empty.png';
+import { uk } from '../locales/uk';
 
 export type NavId =
   | 'home'
@@ -39,17 +40,20 @@ interface PlannerProps {
   userId?: string;
 }
 
-type TaskCategory =
-  | 'Навчання'
-  | 'Робота'
-  | 'Командна робота'
-  | 'Саморозвиток'
-  | 'Здоров’я'
-  | 'Особисте'
-  | 'Відпочинок'
-  | 'Фінанси'
-  | 'Побут'
-  | 'Інше';
+const TASK_CATEGORIES = [
+  uk.categories.health,
+  uk.categories.study,
+  uk.categories.work,
+  uk.categories.growth,
+  uk.categories.relations,
+  uk.categories.finance,
+  uk.categories.home,
+  uk.categories.hobby,
+  uk.categories.harmony,
+  uk.categories.teamWork,
+  uk.categories.other,
+] as const;
+type TaskCategory = (typeof TASK_CATEGORIES)[number];
 
 interface Task {
   id: string;
@@ -67,19 +71,6 @@ type TaskInput = Omit<Task, 'id'>;
 type Filter = 'all' | 'active' | 'done';
 type EditorState = { mode: 'create' } | { mode: 'edit'; task: Task };
 
-
-const TASK_CATEGORIES: TaskCategory[] = [
-  'Навчання',
-  'Робота',
-  'Командна робота',
-  'Саморозвиток',
-  'Здоров’я',
-  'Особисте',
-  'Відпочинок',
-  'Фінанси',
-  'Побут',
-  'Інше',
-];
 
 function getTaskScope(userId?: string): string {
   let scope = userId || 'guest';
@@ -105,7 +96,7 @@ function toPlannerTask(task: ScheduledTask): Task {
     done: task.done,
     category: TASK_CATEGORIES.includes(task.category as TaskCategory)
       ? (task.category as TaskCategory)
-      : 'Інше',
+      : uk.categories.other,
     categoryId: task.categoryId,
     goalId: task.goalId,
     description: task.description,
@@ -152,47 +143,18 @@ const taskApi = {
 };
 
 
-const MONTHS = [
-  'Січень',
-  'Лютий',
-  'Березень',
-  'Квітень',
-  'Травень',
-  'Червень',
-  'Липень',
-  'Серпень',
-  'Вересень',
-  'Жовтень',
-  'Листопад',
-  'Грудень',
-];
+const MONTHS = uk.calendar.months;
+const MONTHS_GENITIVE = uk.calendar.monthsGenitive;
+const WEEKDAYS_SHORT = uk.calendar.weekdaysShort;
+const WEEKDAYS_FULL = uk.calendar.weekdaysFull;
 
-const MONTHS_GENITIVE = [
-  'січня',
-  'лютого',
-  'березня',
-  'квітня',
-  'травня',
-  'червня',
-  'липня',
-  'серпня',
-  'вересня',
-  'жовтня',
-  'листопада',
-  'грудня',
-];
-
-const WEEKDAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
-
-const WEEKDAYS_FULL = [
-  'Неділя',
-  'Понеділок',
-  'Вівторок',
-  'Середа',
-  'Четвер',
-  'П’ятниця',
-  'Субота',
-];
+function pluralize(count: number, forms: readonly [string, string, string]): string {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return forms[0];
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return forms[1];
+  return forms[2];
+}
 
 function pad(value: number): string {
   return String(value).padStart(2, '0');
@@ -235,9 +197,9 @@ function formatWhen(task: Task, todayISO: string): string {
   let when: string;
 
   if (task.date === todayISO) {
-    when = 'Сьогодні';
+    when = uk.states.today;
   } else if (task.date === tomorrowISO) {
-    when = 'Завтра';
+    when = uk.states.tomorrow;
   } else {
     const date = fromISO(task.date);
     when = `${date.getDate()} ${MONTHS_GENITIVE[date.getMonth()]}`;
@@ -411,23 +373,23 @@ function SparkIcon({ className }: { className?: string }) {
 }
 
 const NAV_ITEMS: { id: NavId; label: string; icon: IconName }[] = [
-  { id: 'home', label: 'Головна', icon: 'home' },
-  { id: 'goals', label: 'Цілі', icon: 'goals' },
-  { id: 'planner', label: 'Планувальник', icon: 'planner' },
-  { id: 'habits', label: 'Звички', icon: 'habits' },
-  { id: 'focus', label: 'Фокус', icon: 'focus' },
-  { id: 'space', label: 'Космос', icon: 'space' },
-  { id: 'statistics', label: 'Статистика', icon: 'statistics' },
-  { id: 'daily', label: 'Щоденник', icon: 'daily' },
+  { id: 'home', label: uk.navigation.home, icon: 'home' },
+  { id: 'goals', label: uk.navigation.goals, icon: 'goals' },
+  { id: 'planner', label: uk.navigation.planner, icon: 'planner' },
+  { id: 'habits', label: uk.navigation.habits, icon: 'habits' },
+  { id: 'focus', label: uk.navigation.focus, icon: 'focus' },
+  { id: 'space', label: uk.navigation.space, icon: 'space' },
+  { id: 'statistics', label: uk.navigation.statistics, icon: 'statistics' },
+  { id: 'daily', label: uk.navigation.diary, icon: 'daily' },
 ];
 
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'all', label: 'Усі' },
-  { id: 'active', label: 'Активні' },
-  { id: 'done', label: 'Виконані' },
+  { id: 'all', label: uk.common.all },
+  { id: 'active', label: uk.common.active },
+  { id: 'done', label: uk.common.completed },
 ];
 
-const SAVE_ERROR = 'Не вдалося зберегти зміни. Спробуйте ще раз.';
+const SAVE_ERROR = uk.planner.saveError;
 
 export default function Planner({ onNavigate, userId }: PlannerProps) {
   const todayISO = toISO(new Date());
@@ -462,7 +424,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
       })
       .catch(() => {
         if (cancelled) return;
-        setError('Не вдалося завантажити справи.');
+        setError(uk.planner.loadTasksError);
         setReady(true);
       });
 
@@ -491,8 +453,8 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
         if (cancelled) return;
         setCalendarError(
           cause instanceof Error
-            ? `Не вдалося завантажити календар звичок: ${cause.message}`
-            : 'Не вдалося завантажити календар звичок.',
+            ? `${uk.planner.loadHabitsError} ${cause.message}`
+            : uk.planner.loadHabitsError,
         );
       });
 
@@ -602,8 +564,8 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
     } catch (cause) {
       setCalendarError(
         cause instanceof Error
-          ? `Не вдалося оновити виконання звички: ${cause.message}`
-          : 'Не вдалося оновити виконання звички.',
+          ? `${uk.planner.updateHabitError} ${cause.message}`
+          : uk.planner.updateHabitError,
       );
     } finally {
       setBusyHabitId('');
@@ -657,7 +619,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
       </header>
 
       <div className="planner-shell">
-        <aside className="planner-sidebar" aria-label="Головне меню">
+        <aside className="planner-sidebar" aria-label={uk.navigation.mainMenu}>
           <nav className="planner-nav">
             {NAV_ITEMS.map((item) => (
               <button
@@ -681,7 +643,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
             onClick={() => onNavigate?.('profile')}
           >
             <Icon name="user" className="planner-nav-icon" />
-            <span>Профіль</span>
+            <span>{uk.navigation.profile}</span>
           </button>
         </aside>
 
@@ -691,7 +653,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
             style={{ backgroundImage: `url(${bannerImage})` }}
           >
             <Icon name="planner" className="planner-banner-icon" />
-            <h1>Планувальник</h1>
+            <h1>{uk.planner.title}</h1>
           </section>
 
           {error && (
@@ -707,20 +669,20 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
                 className="planner-error-retry"
                 onClick={() => setCalendarReload((current) => current + 1)}
               >
-                Спробувати ще раз
+                {uk.actions.retry}
               </button>
             </p>
           )}
 
           <div className="planner-content">
             {}
-            <section className="planner-calendar" aria-label="Календар">
+            <section className="planner-calendar" aria-label={uk.planner.calendar}>
               <div className="planner-toolbar">
                 <div className="planner-month-switch">
                   <button
                     type="button"
                     className="planner-month-arrow"
-                    aria-label="Попередній місяць"
+                    aria-label={uk.calendar.previousMonth}
                     onClick={() => shiftMonth(-1)}
                   >
                     ❮
@@ -731,7 +693,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
                   <button
                     type="button"
                     className="planner-month-arrow"
-                    aria-label="Наступний місяць"
+                    aria-label={uk.calendar.nextMonth}
                     onClick={() => shiftMonth(1)}
                   >
                     ❯
@@ -741,7 +703,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
                 <button
                   type="button"
                   className="planner-today-chip"
-                  title="Перейти до сьогодні"
+                  title={uk.planner.dueToday}
                   onClick={handleGoToday}
                 >
                   {formatChipDate(new Date())}
@@ -777,7 +739,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
                       aria-pressed={iso === selected}
                       aria-label={`${formatLongDate(day)}${
                         scheduledHabits.length
-                          ? `, звичок: ${scheduledHabits.length}`
+                          ? `, ${uk.navigation.habits.toLocaleLowerCase('uk-UA')}: ${scheduledHabits.length}`
                           : ''
                       }`}
                       onClick={() => handleSelectDay(day)}
@@ -797,7 +759,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
               {ready && upcoming.length === 0 && upcomingHabits.length === 0 && (
                 <section className="planner-card planner-upcoming is-empty">
                   <Icon name="calendar" className="planner-empty-calendar" />
-                  <p>Найближчих справ немає. Час відпочити! 🌙</p>
+                  <p>{uk.planner.noUpcoming}</p>
                 </section>
               )}
 
@@ -808,11 +770,11 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
                       <Icon name="clock" />
                     </span>
                     <div>
-                      <h2>Найближчі справи та звички</h2>
+                      <h2>{uk.planner.upcomingTitle}</h2>
                       <p>
                         {upcoming.length > 0
-                          ? `${upcoming.length} завдань`
-                          : 'Заплановані звички'}
+                          ? `${upcoming.length} ${pluralize(upcoming.length, uk.planner.tasksCount)}`
+                          : uk.habits.title}
                       </p>
                     </div>
                   </div>
@@ -830,7 +792,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
                           <button
                             type="button"
                             className="planner-task-menu"
-                            aria-label={`Редагувати справу «${task.title}»`}
+                            aria-label={`${uk.actions.edit} «${task.title}»`}
                             onClick={() => setEditor({ mode: 'edit', task })}
                           >
                             <Icon name="more" />
@@ -841,7 +803,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
                   )}
                   {upcomingHabits.length > 0 && (
                     <>
-                      <h3 className="planner-upcoming-subtitle">Звички за розкладом</h3>
+                      <h3 className="planner-upcoming-subtitle">{uk.planner.scheduledHabits}</h3>
                       <ul className="planner-upcoming-list">
                         {upcomingHabits.map(({ date, habit }) => (
                           <li
@@ -864,14 +826,14 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
               {ready && dayTasks.length === 0 && selectedHabits.length === 0 && (
                 <section className="planner-card planner-day-card is-empty">
                   <img className="planner-empty-image" src={emptyImage} alt="" />
-                  <h2>На цей день немає справ ✨</h2>
-                  <p>Можеш відпочити або запланувати щось нове.</p>
+                  <h2>{uk.planner.noTasks}</h2>
+                  <p>{uk.planner.emptyDescription}</p>
                   <button
                     type="button"
                     className="planner-primary planner-primary--small"
                     onClick={() => setEditor({ mode: 'create' })}
                   >
-                    + Додати завдання
+                    + {uk.planner.addTask}
                   </button>
                 </section>
               )}
@@ -883,12 +845,12 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
                       <Icon name="checkSquare" />
                     </span>
                     <div>
-                      <h2>Справи та звички на вибрану дату</h2>
+                      <h2>{uk.planner.forSelectedDay}</h2>
                       <p>{formatLongDate(selectedDate)}</p>
                     </div>
                   </div>
 
-                  <div className="planner-tabs" role="tablist" aria-label="Фільтр справ">
+                  <div className="planner-tabs" role="tablist" aria-label={uk.planner.filterTasks}>
                     {FILTERS.map((item) => (
                       <button
                         key={item.id}
@@ -907,8 +869,8 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
                     {visibleTasks.length === 0 && (
                       <li className="planner-task-empty">
                         {filter === 'done'
-                          ? 'Виконаних справ поки немає.'
-                          : 'Активних справ немає.'}
+                          ? uk.planner.noCompletedTasks
+                          : uk.planner.noActiveTasks}
                       </li>
                     )}
 
@@ -921,7 +883,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
                           type="button"
                           role="checkbox"
                           aria-checked={task.done}
-                          aria-label={`Позначити «${task.title}» виконаною`}
+                          aria-label={`${uk.planner.markDone}: «${task.title}»`}
                           className="planner-check"
                           onClick={() => handleToggle(task)}
                         >
@@ -934,7 +896,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
                         <button
                           type="button"
                           className="planner-task-menu"
-                          aria-label={`Редагувати справу «${task.title}»`}
+                          aria-label={`${uk.actions.edit}: «${task.title}»`}
                           onClick={() => setEditor({ mode: 'edit', task })}
                         >
                           <Icon name="more" />
@@ -944,8 +906,8 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
                   </ul>
 
                   {selectedHabits.length > 0 && (
-                    <section className="planner-habits" aria-label="Звички на вибрану дату">
-                      <h3>Заплановані звички</h3>
+                    <section className="planner-habits" aria-label={uk.planner.habitsForDate}>
+                      <h3>{uk.planner.scheduledHabits}</h3>
                       <ul>
                         {selectedHabits.map((habit) => (
                           <li
@@ -957,9 +919,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
                                 type="button"
                                 role="checkbox"
                                 aria-checked={habit.isCompleted}
-                                aria-label={`Позначити звичку «${habit.title}» ${
-                                  habit.isCompleted ? 'невиконаною' : 'виконаною'
-                                }`}
+                                aria-label={`${habit.isCompleted ? uk.planner.markUndone : uk.planner.markDone}: «${habit.title}»`}
                                 className="planner-check"
                                 disabled={Boolean(busyHabitId)}
                                 onClick={() => void handleToggleHabit(habit)}
@@ -970,13 +930,13 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
                               <span
                                 className={`planner-check${habit.isCompleted ? ' is-checked' : ''}`}
                                 role="img"
-                                aria-label={habit.isCompleted ? 'Виконано' : 'Не виконано'}
+                                aria-label={habit.isCompleted ? uk.habits.completed : uk.planner.notDone}
                               >
                                 {habit.isCompleted && <Icon name="check" />}
                               </span>
                             )}
                             <span>{habit.title}</span>
-                            {habit.isCompleted && <strong>Виконано</strong>}
+                            {habit.isCompleted && <strong>{uk.habits.completed}</strong>}
                           </li>
                         ))}
                       </ul>
@@ -988,7 +948,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
                     className="planner-primary"
                     onClick={() => setEditor({ mode: 'create' })}
                   >
-                    Додати завдання
+                    {uk.planner.addTask}
                   </button>
                 </section>
               )}
@@ -1030,7 +990,7 @@ function TaskModal({ task, defaultDate, onClose, onSave, onDelete }: TaskModalPr
   const [title, setTitle] = useState(task?.title ?? '');
   const [date, setDate] = useState(task?.date ?? defaultDate);
   const [time, setTime] = useState(task?.time ?? '09:00');
-  const [category, setCategory] = useState<TaskCategory>(task?.category ?? 'Інше');
+  const [category, setCategory] = useState<TaskCategory>(task?.category ?? uk.categories.other);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -1048,15 +1008,15 @@ function TaskModal({ task, defaultDate, onClose, onSave, onDelete }: TaskModalPr
     if (busy) return;
 
     if (!title.trim()) {
-      setMessage('Введіть назву справи.');
+      setMessage(uk.planner.taskRequired);
       return;
     }
     if (!date) {
-      setMessage('Оберіть дату.');
+      setMessage(uk.planner.dateRequired);
       return;
     }
     if (!time) {
-      setMessage('Вкажіть час.');
+      setMessage(uk.planner.timeRequired);
       return;
     }
 
@@ -1081,7 +1041,7 @@ function TaskModal({ task, defaultDate, onClose, onSave, onDelete }: TaskModalPr
     setBusy(true);
     const ok = await onDelete();
     if (!ok) {
-      setMessage('Не вдалося видалити справу. Спробуйте ще раз.');
+      setMessage(uk.planner.deleteTaskError);
       setBusy(false);
     }
   }
@@ -1103,12 +1063,12 @@ function TaskModal({ task, defaultDate, onClose, onSave, onDelete }: TaskModalPr
       >
         <div className="planner-modal-head">
           <h2 id="planner-modal-title">
-            {isEdit ? 'Редагувати справу' : 'Нова справа'}
+            {isEdit ? uk.planner.editTask : uk.planner.newTask}
           </h2>
           <button
             type="button"
             className="planner-modal-close"
-            aria-label="Закрити"
+            aria-label={uk.actions.close}
             onClick={onClose}
           >
             <Icon name="x" />
@@ -1116,7 +1076,7 @@ function TaskModal({ task, defaultDate, onClose, onSave, onDelete }: TaskModalPr
         </div>
 
         <label className="planner-field">
-          <span>Назва справи</span>
+          <span>{uk.planner.taskName}</span>
           <input
             className="planner-input"
             type="text"
@@ -1129,7 +1089,7 @@ function TaskModal({ task, defaultDate, onClose, onSave, onDelete }: TaskModalPr
 
         <div className="planner-field-row">
           <label className="planner-field planner-field--date">
-            <span>Дата</span>
+            <span>{uk.fields.date}</span>
             <span className="planner-input-wrap">
               <input
                 className="planner-input"
@@ -1142,7 +1102,7 @@ function TaskModal({ task, defaultDate, onClose, onSave, onDelete }: TaskModalPr
           </label>
 
           <label className="planner-field planner-field--time">
-            <span>Час</span>
+            <span>{uk.fields.time}</span>
             <span className="planner-input-wrap">
               <input
                 className="planner-input"
@@ -1156,7 +1116,7 @@ function TaskModal({ task, defaultDate, onClose, onSave, onDelete }: TaskModalPr
         </div>
 
         <label className="planner-field">
-          <span>Категорія</span>
+          <span>{uk.fields.category}</span>
           <select
             className="planner-input planner-category-input"
             value={category}
@@ -1184,7 +1144,7 @@ function TaskModal({ task, defaultDate, onClose, onSave, onDelete }: TaskModalPr
             className="planner-btn planner-btn--secondary"
             onClick={onClose}
           >
-            Скасувати
+            {uk.actions.cancel}
           </button>
 
           {isEdit && (
@@ -1194,7 +1154,7 @@ function TaskModal({ task, defaultDate, onClose, onSave, onDelete }: TaskModalPr
               disabled={busy}
               onClick={handleDeleteClick}
             >
-              Видалити справу
+              {uk.planner.deleteTaskAction}
             </button>
           )}
 
@@ -1203,7 +1163,7 @@ function TaskModal({ task, defaultDate, onClose, onSave, onDelete }: TaskModalPr
             className="planner-btn planner-btn--primary"
             disabled={busy}
           >
-            {isEdit ? 'Зберегти зміни' : 'Додати'}
+            {isEdit ? uk.actions.saveChanges : uk.planner.add}
           </button>
         </div>
       </form>

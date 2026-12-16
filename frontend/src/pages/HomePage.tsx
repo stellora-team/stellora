@@ -34,6 +34,7 @@ import {
   type HabitCompletion,
 } from '../services/habitsService';
 import './HomePage.css';
+import { uk } from '../locales/uk';
 
 type NavKey =
   | 'main'
@@ -46,30 +47,20 @@ type NavKey =
   | 'diary'
   | 'profile';
 
-type TaskCategory =
-  | 'Навчання'
-  | 'Робота'
-  | 'Командна робота'
-  | 'Саморозвиток'
-  | 'Здоров’я'
-  | 'Особисте'
-  | 'Відпочинок'
-  | 'Фінанси'
-  | 'Побут'
-  | 'Інше';
-
-const TASK_CATEGORIES: TaskCategory[] = [
-  'Навчання',
-  'Робота',
-  'Командна робота',
-  'Саморозвиток',
-  'Здоров’я',
-  'Особисте',
-  'Відпочинок',
-  'Фінанси',
-  'Побут',
-  'Інше',
-];
+const TASK_CATEGORIES = [
+  uk.categories.health,
+  uk.categories.study,
+  uk.categories.work,
+  uk.categories.growth,
+  uk.categories.relations,
+  uk.categories.finance,
+  uk.categories.home,
+  uk.categories.hobby,
+  uk.categories.harmony,
+  uk.categories.teamWork,
+  uk.categories.other,
+] as const;
+type TaskCategory = (typeof TASK_CATEGORIES)[number];
 
 type Task = {
   id: string;
@@ -247,45 +238,45 @@ function Icon({
 
 
 const NAV: { key: NavKey; label: string; icon: IconName }[] = [
-  { key: 'main', label: 'Головна', icon: 'home' },
-  { key: 'goals', label: 'Цілі', icon: 'book' },
-  { key: 'planner', label: 'Планувальник', icon: 'clipboard' },
-  { key: 'habits', label: 'Звички', icon: 'checkCircle' },
-  { key: 'focus', label: 'Фокус', icon: 'focusFill' },
-  { key: 'space', label: 'Космос', icon: 'star' },
-  { key: 'statistics', label: 'Статистика', icon: 'bars' },
-  { key: 'diary', label: 'Щоденник', icon: 'calendarCheck' },
-  { key: 'profile', label: 'Профіль', icon: 'user' },
+  { key: 'main', label: uk.navigation.home, icon: 'home' },
+  { key: 'goals', label: uk.navigation.goals, icon: 'book' },
+  { key: 'planner', label: uk.navigation.planner, icon: 'clipboard' },
+  { key: 'habits', label: uk.navigation.habits, icon: 'checkCircle' },
+  { key: 'focus', label: uk.navigation.focus, icon: 'focusFill' },
+  { key: 'space', label: uk.navigation.space, icon: 'star' },
+  { key: 'statistics', label: uk.navigation.statistics, icon: 'bars' },
+  { key: 'diary', label: uk.navigation.diary, icon: 'calendarCheck' },
+  { key: 'profile', label: uk.navigation.profile, icon: 'user' },
 ];
 
 const MOODS: { key: MoodKey; label: string; color: string; mouth: ReactNode }[] = [
   {
     key: 'great',
-    label: 'Чудово',
+    label: uk.home.moods.great,
     color: '#F5CE4E',
     mouth: <path d="M10 21q8 9 16 0z" fill="#241735" stroke="#241735" strokeWidth="2" strokeLinejoin="round" />,
   },
   {
     key: 'good',
-    label: 'Добре',
+    label: uk.home.moods.good,
     color: '#39D6AD',
     mouth: <path d="M11 22q7 6 14 0" fill="none" stroke="#241735" strokeWidth="2.4" strokeLinecap="round" />,
   },
   {
     key: 'neutral',
-    label: 'Нейтрально',
+    label: uk.home.moods.neutral,
     color: '#FFAB56',
     mouth: <path d="M12 24h12" fill="none" stroke="#241735" strokeWidth="2.4" strokeLinecap="round" />,
   },
   {
     key: 'tired',
-    label: 'Втомлено',
+    label: uk.home.moods.tired,
     color: '#F45E97',
     mouth: <path d="M11.5 26q6.5-6 13 0" fill="none" stroke="#241735" strokeWidth="2.4" strokeLinecap="round" />,
   },
   {
     key: 'sad',
-    label: 'Сумно',
+    label: uk.home.moods.sad,
     color: '#7775D5',
     mouth: <path d="M11.5 26q6.5-6 13 0" fill="none" stroke="#241735" strokeWidth="2.4" strokeLinecap="round" />,
   },
@@ -319,32 +310,34 @@ function MoodFace({ color, mouth }: { color: string; mouth: ReactNode }) {
 }
 
 const CATEGORY_ICON: Record<TaskCategory, IconName> = {
-  Навчання: 'clipboard',
-  Робота: 'clipboard',
-  'Командна робота': 'people',
-  Саморозвиток: 'cap',
-  'Здоров’я': 'drop',
-  Особисте: 'user',
-  Відпочинок: 'star',
-  Фінанси: 'bars',
-  Побут: 'home',
-  Інше: 'calendar',
+  [uk.categories.health]: 'drop',
+  [uk.categories.study]: 'clipboard',
+  [uk.categories.work]: 'clipboard',
+  [uk.categories.teamWork]: 'people',
+  [uk.categories.growth]: 'cap',
+  [uk.categories.relations]: 'people',
+  [uk.categories.finance]: 'bars',
+  [uk.categories.home]: 'home',
+  [uk.categories.hobby]: 'star',
+  [uk.categories.harmony]: 'user',
+  [uk.categories.other]: 'calendar',
 };
 
 const CATEGORY_COLOR: Record<TaskCategory, string> = {
-  Навчання: '#9b7bff',
-  Робота: '#7c9bff',
-  'Командна робота': '#48cdb3',
-  Саморозвиток: '#d38aff',
-  'Здоров’я': '#55d6a8',
-  Особисте: '#f08cbd',
-  Відпочинок: '#f1b85b',
-  Фінанси: '#76c8e8',
-  Побут: '#e69570',
-  Інше: '#b7a5d9',
+  [uk.categories.health]: '#55d6a8',
+  [uk.categories.study]: '#9b7bff',
+  [uk.categories.work]: '#7c9bff',
+  [uk.categories.teamWork]: '#48cdb3',
+  [uk.categories.growth]: '#d38aff',
+  [uk.categories.relations]: '#f08cbd',
+  [uk.categories.finance]: '#76c8e8',
+  [uk.categories.home]: '#e69570',
+  [uk.categories.hobby]: '#f1b85b',
+  [uk.categories.harmony]: '#b7a5d9',
+  [uk.categories.other]: '#b7a5d9',
 };
 
-const FREQUENCIES = ['Щодня', 'По буднях', '3 рази на тиждень', 'Раз на тиждень'];
+const FREQUENCIES = uk.home.frequencies;
 
 const HABIT_ICON_NAME: Record<HabitIcon, IconName> = {
   book: 'book',
@@ -373,7 +366,7 @@ function formatLongDate(d: Date): string {
       month: 'long',
       year: 'numeric',
     })
-    .replace(/\s?р\.$/, '');
+    .replace(new RegExp(`\\s?${uk.calendar.yearAbbreviation.replace('.', '\\.')}$`), '');
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
@@ -386,8 +379,8 @@ function formatClock(d: Date): string {
 }
 
 function formatDayLabel(iso: string, now: Date): string {
-  if (iso === toISO(now)) return 'Сьогодні';
-  if (iso === toISO(addDays(now, 1))) return 'Завтра';
+  if (iso === toISO(now)) return uk.states.today;
+  if (iso === toISO(addDays(now, 1))) return uk.states.tomorrow;
   return new Date(`${iso}T00:00:00`).toLocaleDateString('uk-UA', {
     day: 'numeric',
     month: 'long',
@@ -409,7 +402,7 @@ function toHomeTask(task: ScheduledTask): Task {
     done: task.done,
     category: TASK_CATEGORIES.includes(task.category as TaskCategory)
       ? (task.category as TaskCategory)
-      : 'Інше',
+      : uk.categories.other,
     categoryId: task.categoryId,
   };
 }
@@ -479,7 +472,7 @@ function RowMenu({
       <button
         type="button"
         className="home-dots"
-        aria-label="Дії"
+        aria-label={uk.actions.menu}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
@@ -495,7 +488,7 @@ function RowMenu({
                 onHistory();
               }}
             >
-              Історія
+              {uk.home.history}
             </button>
           )}
           <button
@@ -505,7 +498,7 @@ function RowMenu({
               onDelete();
             }}
           >
-            Видалити
+            {uk.actions.delete}
           </button>
         </div>
       )}
@@ -541,7 +534,7 @@ function Modal({
       >
         <div className="home-modal-head">
           <h3>{title}</h3>
-          <button type="button" className="home-modal-close" onClick={onClose} aria-label="Закрити">
+          <button type="button" className="home-modal-close" onClick={onClose} aria-label={uk.actions.close}>
             ×
           </button>
         </div>
@@ -563,7 +556,7 @@ function TaskForm({
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(defaultDate);
   const [time, setTime] = useState('');
-  const [category, setCategory] = useState<TaskCategory>('Навчання');
+  const [category, setCategory] = useState<TaskCategory>(uk.categories.study);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -571,7 +564,7 @@ function TaskForm({
     e.preventDefault();
     if (busy) return;
     if (!title.trim()) {
-      setError('Введіть назву завдання');
+      setError(uk.home.errors.taskNameRequired);
       return;
     }
     setBusy(true);
@@ -585,12 +578,12 @@ function TaskForm({
   return (
     <form className="home-form" onSubmit={submit}>
       <label>
-        <span>Назва</span>
+        <span>{uk.fields.name}</span>
         <input
           autoFocus
           value={title}
           maxLength={80}
-          placeholder="Наприклад, прочитати 10 сторінок"
+          placeholder={uk.home.taskPlaceholder}
           onChange={(e) => {
             setTitle(e.target.value);
             setError('');
@@ -599,16 +592,16 @@ function TaskForm({
       </label>
       <div className="home-form-row">
         <label>
-          <span>Дата</span>
+          <span>{uk.fields.date}</span>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value || defaultDate)} />
         </label>
         <label>
-          <span>Час</span>
+          <span>{uk.fields.time}</span>
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
         </label>
       </div>
       <label>
-        <span>Категорія</span>
+        <span>{uk.fields.category}</span>
         <select value={category} onChange={(e) => setCategory(e.target.value as TaskCategory)}>
           {TASK_CATEGORIES.map((c) => (
             <option key={c} value={c}>
@@ -620,10 +613,10 @@ function TaskForm({
       {error && <p className="home-form-error">{error}</p>}
       <div className="home-form-actions">
         <button type="button" className="home-btn home-btn-outline" onClick={onCancel}>
-          Скасувати
+          {uk.actions.cancel}
         </button>
         <button type="submit" className="home-btn home-btn-primary" disabled={busy}>
-          {busy ? 'Зберігаємо…' : 'Додати завдання'}
+          {busy ? uk.actions.saving : uk.home.addTask}
         </button>
       </div>
     </form>
@@ -640,24 +633,24 @@ function HabitForm({
   onCancel: () => void;
 }) {
   const [title, setTitle] = useState('');
-  const [frequency, setFrequency] = useState(FREQUENCIES[0]);
+  const [frequency, setFrequency] = useState<string>(FREQUENCIES[0]);
   const [categoryId, setCategoryId] = useState('');
   const [error, setError] = useState('');
 
   function submit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) {
-      setError('Введіть назву звички');
+      setError(uk.home.errors.habitNameRequired);
       return;
     }
     const todayNum = new Date().getDay();
     const currentDay = todayNum === 0 ? 7 : todayNum;
 
     const scheduledDaysByFrequency: Record<string, number[]> = {
-      Щодня: [1, 2, 3, 4, 5, 6, 7],
-      'По буднях': Array.from(new Set([1, 2, 3, 4, 5, currentDay])),
-      '3 рази на тиждень': Array.from(new Set([1, 3, 5, currentDay])),
-      'Раз на тиждень': [currentDay],
+      [uk.home.frequencies[0]]: [1, 2, 3, 4, 5, 6, 7],
+      [uk.home.frequencies[1]]: Array.from(new Set([1, 2, 3, 4, 5, currentDay])),
+      [uk.home.frequencies[2]]: Array.from(new Set([1, 3, 5, currentDay])),
+      [uk.home.frequencies[3]]: [currentDay],
     };
 
     const payload: CreateHabitDetails = {
@@ -675,12 +668,12 @@ function HabitForm({
   return (
     <form className="home-form" onSubmit={submit}>
       <label>
-        <span>Назва</span>
+        <span>{uk.fields.name}</span>
         <input
           autoFocus
           value={title}
           maxLength={60}
-          placeholder="Наприклад, випити стакан води"
+          placeholder={uk.home.habitPlaceholder}
           onChange={(e) => {
             setTitle(e.target.value);
             setError('');
@@ -689,7 +682,7 @@ function HabitForm({
       </label>
       <div className="home-form-row">
         <label>
-          <span>Частота</span>
+          <span>{uk.fields.frequency}</span>
           <select value={frequency} onChange={(e) => setFrequency(e.target.value)}>
             {FREQUENCIES.map((f) => (
               <option key={f} value={f}>
@@ -699,12 +692,12 @@ function HabitForm({
           </select>
         </label>
         <label>
-          <span>Категорія</span>
+          <span>{uk.fields.category}</span>
           <select
             value={categoryId}
             onChange={(e) => setCategoryId(e.target.value)}
           >
-            <option value="">Без категорії</option>
+            <option value="">{uk.home.noCategory}</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}
@@ -716,10 +709,10 @@ function HabitForm({
       {error && <p className="home-form-error">{error}</p>}
       <div className="home-form-actions">
         <button type="button" className="home-btn home-btn-outline" onClick={onCancel}>
-          Скасувати
+          {uk.actions.cancel}
         </button>
         <button type="submit" className="home-btn home-btn-primary">
-          Додати звичку
+          {uk.home.addHabit}
         </button>
       </div>
     </form>
@@ -734,11 +727,11 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
 function formatHabitFrequency(scheduledDays: number[]): string {
   const sortedDays = [...scheduledDays].sort((a, b) => a - b);
-  if (sortedDays.length === 7) return 'Щодня';
-  if (sortedDays.join(',') === '1,2,3,4,5') return 'По буднях';
-  if (sortedDays.join(',') === '1,3,5') return '3 рази на тиждень';
-  if (sortedDays.length === 1) return 'Раз на тиждень';
-  return 'За розкладом';
+  if (sortedDays.length === 7) return uk.home.frequencies[0];
+  if (sortedDays.join(',') === '1,2,3,4,5') return uk.home.frequencies[1];
+  if (sortedDays.join(',') === '1,3,5') return uk.home.frequencies[2];
+  if (sortedDays.length === 1) return uk.home.frequencies[3];
+  return uk.home.frequencyOnSchedule;
 }
 
 export default function HomePage({
@@ -749,7 +742,7 @@ export default function HomePage({
 }: HomePageProps) {
   const stored = useMemo(() => readStoredUser(), []);
   const [serverName, setServerName] = useState(userName || '');
-  const displayName = userName || serverName || stored.name || 'друже';
+  const displayName = userName || serverName || stored.name || uk.home.friend;
   const scope = stored.key !== 'guest' ? stored.key : userId || stored.key;
 
   const [now, setNow] = useState(() => new Date());
@@ -811,7 +804,7 @@ export default function HomePage({
       setHomeError(
         error instanceof Error
           ? error.message
-          : 'Не вдалося завантажити дані головної сторінки.',
+          : uk.home.errors.load,
       );
     } finally {
       setHomeLoading(false);
@@ -859,7 +852,7 @@ export default function HomePage({
       setModal(null);
       return null;
     } catch (error) {
-      return error instanceof Error ? error.message : 'Не вдалося створити завдання.';
+      return error instanceof Error ? error.message : uk.home.errors.createTask;
     }
   }
   async function toggleTask(id: string) {
@@ -872,7 +865,7 @@ export default function HomePage({
     } catch (error) {
       setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: task.done } : t)));
       setHomeError(
-        error instanceof Error ? error.message : 'Не вдалося оновити завдання.',
+        error instanceof Error ? error.message : uk.home.errors.updateTask,
       );
     }
   }
@@ -883,7 +876,7 @@ export default function HomePage({
       setHomeError('');
     } catch (error) {
       setHomeError(
-        error instanceof Error ? error.message : 'Не вдалося видалити завдання.',
+        error instanceof Error ? error.message : uk.home.errors.deleteTask,
       );
     }
   }
@@ -905,7 +898,7 @@ export default function HomePage({
       setHistory(await getHabitHistory(habit.id));
     } catch (error) {
       setHistoryError(
-        error instanceof Error ? error.message : 'Не вдалося завантажити історію звички.',
+        error instanceof Error ? error.message : uk.home.errors.habitHistory,
       );
     } finally {
       setHistoryLoading(false);
@@ -922,7 +915,7 @@ export default function HomePage({
       await refreshHomeData();
     } catch (error) {
       setHomeError(
-        error instanceof Error ? error.message : 'Не вдалося створити звичку.',
+        error instanceof Error ? error.message : uk.home.errors.createHabit,
       );
     } finally {
       setHabitActionId('');
@@ -944,7 +937,7 @@ export default function HomePage({
       setHomeError(
         error instanceof Error
           ? error.message
-          : 'Не вдалося оновити виконання звички.',
+          : uk.home.errors.updateHabit,
       );
     } finally {
       setHabitActionId('');
@@ -959,7 +952,7 @@ export default function HomePage({
       setHabits((previous) => previous.filter((habit) => habit.id !== id));
     } catch (error) {
       setHomeError(
-        error instanceof Error ? error.message : 'Не вдалося видалити звичку.',
+        error instanceof Error ? error.message : uk.home.errors.deleteHabit,
       );
     } finally {
       setHabitActionId('');
@@ -1048,12 +1041,12 @@ export default function HomePage({
 
   const focusOptions = tasks.filter((t) => !t.done && t.date >= today).sort(byTime);
   const timerLabel = running
-    ? 'Пауза'
+    ? uk.focus.pause
     : paused
-      ? 'Продовжити'
+      ? uk.focus.resume
       : finished
-        ? 'Розпочати знову'
-        : 'Розпочати';
+        ? uk.home.restartFocus
+        : uk.home.startFocus;
   const ringOffset = RING_LENGTH * (1 - remaining / totalSeconds);
   const timerTouched = Boolean(focusSession) || finished;
   const selectedFocusTaskId = focusSession
@@ -1073,7 +1066,7 @@ export default function HomePage({
       setMoods((prev) => ({ ...prev, [today]: selectedMood }));
     } catch (error) {
       setHomeError(
-        error instanceof Error ? error.message : 'Не вдалося зберегти настрій.',
+        error instanceof Error ? error.message : uk.home.errors.saveMood,
       );
     } finally {
       setMoodSaving(false);
@@ -1093,14 +1086,14 @@ export default function HomePage({
             className="home-logout"
             onClick={() => void onLogout()}
           >
-            Вийти
+            {uk.actions.logout}
           </button>
         )}
       </header>
 
       <div className="home-body">
         <aside className="home-sidebar">
-          <nav aria-label="Основна навігація">
+          <nav aria-label={uk.navigation.primary}>
             {NAV.filter((item) => item.key !== 'profile').map((item) => (
               <button
                 key={item.key}
@@ -1121,14 +1114,14 @@ export default function HomePage({
             onClick={() => go('profile')}
           >
             <Icon name="user" size={20} />
-            <span>Профіль</span>
+            <span>{uk.navigation.profile}</span>
           </button>
         </aside>
 
         {}
         <main className="home-main">
           <section className="home-banner">
-            <h1>Вітаємо, {displayName}!</h1>
+            <h1>{uk.home.welcome}, {displayName}!</h1>
             <img className="home-banner-star" src={logoIcon} alt="" />
             <div className="home-banner-chips">
               <div className="home-chip">
@@ -1142,7 +1135,7 @@ export default function HomePage({
             <div className="home-api-error" role="alert">
               <span>{homeError}</span>
               <button type="button" onClick={() => void refreshHomeData()}>
-                Спробувати ще раз
+                {uk.actions.retry}
               </button>
             </div>
           )}
@@ -1154,13 +1147,13 @@ export default function HomePage({
                 <div>
                   <h2 className="home-card-title">
                     <Icon name="tasks" size={18} />
-                    Завдання на сьогодні
+                    {uk.home.tasksToday}
                   </h2>
-                  <p className="home-card-sub">Плануй свій день та рухайся до цілей крок за кроком.</p>
+                  <p className="home-card-sub">{uk.home.planDay}</p>
                 </div>
                 <div className="home-progress">
                   <span>
-                    {tasksDone} із {tasksToday.length} виконано
+                    {tasksDone} із {tasksToday.length} {uk.home.completedOf}
                   </span>
                   <div className="home-progress-bar">
                     <i
@@ -1175,8 +1168,8 @@ export default function HomePage({
               {tasksToday.length === 0 ? (
                 <div className="home-empty">
                   {homeLoading
-                    ? 'Завантажуємо завдання…'
-                    : 'Поки що немає завдань на сьогодні. Додай перше, щоб почати день.'}
+                    ? uk.home.loadingTasks
+                    : uk.home.noTasks}
                 </div>
               ) : (
                 <ul className="home-list home-list-tasks">
@@ -1208,7 +1201,7 @@ export default function HomePage({
 
               <div className="home-card-actions">
                 <button type="button" className="home-btn home-btn-primary" onClick={() => setModal('task')}>
-                  Додати завдання
+                  {uk.home.addTask}
                 </button>
                 <button
                   type="button"
@@ -1217,7 +1210,7 @@ export default function HomePage({
                     tasksToday.length > 3 ? setShowAllTasks((v) => !v) : go('planner')
                   }
                 >
-                  {showAllTasks && tasksToday.length > 3 ? 'Згорнути' : 'Переглянути всі'}
+                  {showAllTasks && tasksToday.length > 3 ? uk.home.collapse : uk.home.viewAll}
                 </button>
               </div>
             </section>
@@ -1227,13 +1220,13 @@ export default function HomePage({
                 <div>
                   <h2 className="home-card-title">
                     <Icon name="checkCircle" size={18} />
-                    Мої звички
+                    {uk.home.habitsTitle}
                   </h2>
-                  <p className="home-card-sub">Маленькі щоденні дії створюють великі результати.</p>
+                  <p className="home-card-sub">{uk.home.habitsDescription}</p>
                 </div>
                 <div className="home-progress">
                   <span>
-                    {habitsDone} із {habits.length} виконано
+                    {habitsDone} із {habits.length} {uk.home.completedOf}
                   </span>
                   <div className="home-progress-bar">
                     <i
@@ -1247,11 +1240,11 @@ export default function HomePage({
 
               {homeLoading ? (
                 <div className="home-empty" role="status">
-                  Завантажуємо звички…
+                  {uk.home.loadingHabits}
                 </div>
               ) : habits.length === 0 ? (
                 <div className="home-empty">
-                  Ти ще не додав(-ла) жодної звички. Почни з маленької - наприклад, склянки води.
+                  {uk.home.noHabits}
                 </div>
               ) : (
                 <ul className="home-list">
@@ -1296,7 +1289,7 @@ export default function HomePage({
                   onClick={() => setModal('habit')}
                   disabled={homeLoading || Boolean(habitActionId)}
                 >
-                  Додати звичку
+                  {uk.home.addHabit}
                 </button>
                 <button
                   type="button"
@@ -1305,7 +1298,7 @@ export default function HomePage({
                     habits.length > 3 ? setShowAllHabits((v) => !v) : go('habits')
                   }
                 >
-                  {showAllHabits && habits.length > 3 ? 'Згорнути' : 'Переглянути всі'}
+                  {showAllHabits && habits.length > 3 ? uk.home.collapse : uk.home.viewAll}
                 </button>
               </div>
             </section>
@@ -1318,9 +1311,9 @@ export default function HomePage({
                 <div>
                   <h2 className="home-card-title home-card-title-lg">
                     <Icon name="calendar" size={18} />
-                    Найближчі справи
+                    {uk.home.nearestTasks}
                   </h2>
-                  <p className="home-card-sub">Не пропусти важливі плани.</p>
+                  <p className="home-card-sub">{uk.home.missPlans}</p>
                 </div>
                 <button
                   type="button"
@@ -1329,7 +1322,7 @@ export default function HomePage({
                     upcoming.length > 3 ? setShowAllUpcoming((v) => !v) : go('planner')
                   }
                 >
-                  {showAllUpcoming && upcoming.length > 3 ? 'Згорнути' : 'Усі справи'}
+                  {showAllUpcoming && upcoming.length > 3 ? uk.home.collapse : uk.home.allTasks}
                   <Icon name="arrowRight" size={14} />
                 </button>
               </div>
@@ -1337,8 +1330,8 @@ export default function HomePage({
               {upcoming.length === 0 ? (
                 <div className="home-empty">
                   {homeLoading
-                    ? 'Завантажуємо справи…'
-                    : 'Найближчих справ немає. Час запланувати щось нове.'}
+                    ? uk.home.loadingTasks
+                    : uk.home.noUpcoming}
                 </div>
               ) : (
                 <ul className="home-list home-list-upcoming">
@@ -1373,7 +1366,7 @@ export default function HomePage({
             <section className="home-card home-timer-card">
               <h2 className="home-card-title home-card-title-lg">
                 <Icon name="timer" size={18} />
-                Швидкий фокус
+                {uk.home.quickFocus}
               </h2>
 
               <div className="home-select">
@@ -1381,9 +1374,9 @@ export default function HomePage({
                   value={selectedFocusTaskId}
                   disabled={Boolean(focusSession)}
                   onChange={(e) => setFocusTaskId(e.target.value)}
-                  aria-label="Завдання для фокусу"
+                  aria-label={uk.home.quickFocus}
                 >
-                  <option value="">Оберіть завдання</option>
+                  <option value="">{uk.home.chooseTask}</option>
                   {focusOptions.map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.title}
@@ -1397,7 +1390,7 @@ export default function HomePage({
                 <button
                   type="button"
                   className="home-step"
-                  aria-label="Менше на 5 хвилин"
+                  aria-label={uk.home.lessFiveMinutes}
                   disabled={Boolean(focusSession) || duration <= FOCUS_MIN}
                   onClick={() => changeDuration(-FOCUS_STEP)}
                 >
@@ -1424,7 +1417,7 @@ export default function HomePage({
                 <button
                   type="button"
                   className="home-step"
-                  aria-label="Більше на 5 хвилин"
+                  aria-label={uk.home.moreFiveMinutes}
                   disabled={Boolean(focusSession) || duration >= FOCUS_MAX}
                   onClick={() => changeDuration(FOCUS_STEP)}
                 >
@@ -1440,7 +1433,7 @@ export default function HomePage({
                   <button
                     type="button"
                     className="home-btn home-btn-outline home-reset"
-                    aria-label="Скинути таймер"
+                    aria-label={uk.home.resetTimer}
                     onClick={resetTimer}
                   >
                     ↺
@@ -1452,10 +1445,10 @@ export default function HomePage({
             <section className="home-card">
               <h2 className="home-card-title home-card-title-lg">
                 <Icon name="smile" size={18} />
-                Мій настрій
+                {uk.home.mood}
               </h2>
 
-              <div className="home-moods" role="radiogroup" aria-label="Мій настрій">
+              <div className="home-moods" role="radiogroup" aria-label={uk.home.mood}>
                 {MOODS.map((m) => (
                   <button
                     key={m.key}
@@ -1479,10 +1472,10 @@ export default function HomePage({
                 onClick={() => void saveMood()}
               >
                 {moodSaving
-                  ? 'Зберігаємо…'
+                  ? uk.actions.saving
                   : savedMood && savedMood === selectedMood
-                    ? 'Збережено ✓'
-                    : 'Зберегти'}
+                    ? uk.home.saved
+                    : uk.actions.save}
               </button>
             </section>
           </div>
@@ -1492,34 +1485,34 @@ export default function HomePage({
               <img className="home-space-image" src={spaceImage} alt="" />
               <h2>
                 <Icon name="star" size={20} />
-                Мій космос
+                {uk.home.cosmos}
               </h2>
               <button type="button" className="home-btn home-btn-outline home-space-btn" onClick={() => go('space')}>
-                Перейти в космос
+                {uk.home.toCosmos}
               </button>
             </section>
 
             <section className="home-card">
               <h2 className="home-card-title home-card-title-lg">
                 <Icon name="shapes" size={20} />
-                Швидкі дії
+                {uk.home.quickActions}
               </h2>
               <div className="home-quick">
                 <button type="button" onClick={() => setModal('task')}>
                   <Icon name="calendar" size={28} />
-                  <span>Нове завдання</span>
+                  <span>{uk.home.newTask}</span>
                 </button>
                 <button type="button" onClick={() => go('goals')}>
                   <Icon name="target" size={28} />
-                  <span>Нова ціль</span>
+                  <span>{uk.home.addGoal}</span>
                 </button>
                 <button type="button" onClick={() => setModal('habit')}>
                   <Icon name="checkCircle" size={28} />
-                  <span>Нова звичка</span>
+                  <span>{uk.home.newHabit}</span>
                 </button>
                 <button type="button" onClick={() => go('planner')}>
                   <Icon name="clipboard" size={28} />
-                  <span>Планувальник</span>
+                  <span>{uk.navigation.planner}</span>
                 </button>
               </div>
             </section>
@@ -1528,12 +1521,12 @@ export default function HomePage({
       </div>
 
       {modal === 'task' && (
-        <Modal title="Нове завдання" onClose={() => setModal(null)}>
+        <Modal title={uk.home.newTask} onClose={() => setModal(null)}>
           <TaskForm defaultDate={today} onSubmit={addTask} onCancel={() => setModal(null)} />
         </Modal>
       )}
       {modal === 'habit' && (
-        <Modal title="Нова звичка" onClose={() => setModal(null)}>
+        <Modal title={uk.home.newHabit} onClose={() => setModal(null)}>
           <HabitForm
             categories={categories}
             onSubmit={addHabit}
@@ -1543,16 +1536,16 @@ export default function HomePage({
       )}
       {historyHabit && (
         <Modal
-          title={`Історія: ${historyHabit.title}`}
+          title={`${uk.home.history}: ${historyHabit.title}`}
           onClose={() => setHistoryHabit(null)}
         >
           <div className="home-history">
             {historyLoading ? (
-              <p className="home-empty" role="status">Завантажуємо історію…</p>
+              <p className="home-empty" role="status">{uk.home.loadingHistory}</p>
             ) : historyError ? (
               <p className="home-form-error" role="alert">{historyError}</p>
             ) : history.length === 0 ? (
-              <p className="home-empty">Цю звичку ще не виконували.</p>
+              <p className="home-empty">{uk.home.noHabitHistory}</p>
             ) : (
               <ul className="home-history-list">
                 {history.map((item) => (

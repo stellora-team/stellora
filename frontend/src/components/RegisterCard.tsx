@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { registerUser } from '../services/authService';
 import './RegisterCard.css';
+import { uk } from '../locales/uk';
 
 type RegisterCardProps = {
   onLoginClick: () => void;
@@ -49,18 +50,17 @@ const PASSWORD_MAX_LENGTH = 128;
 const FIELD_ORDER: FieldName[] = ['name', 'email', 'password', 'agreement'];
 
 const MESSAGES = {
-  nameTooShort: 'Вкажи ім’я — щонайменше 2 символи.',
-  emailInvalid: 'Введи коректний Email, наприклад name@gmail.com.',
-  passwordTooShort: 'Пароль має містити щонайменше 12 символів.',
-  passwordTooLong: 'Пароль має містити не більше 128 символів.',
-  agreementRequired: 'Ви повинні погодитися з умовами використання.',
-  emailTakenBanner:
-    'Акаунт із цією електронною адресою вже існує. Вкажіть інший email.',
-  emailTakenField: 'Цей Email уже зареєстровано.',
-  noConnection: 'Немає з’єднання. Перевірте інтернет і спробуйте ще раз.',
-  genericError: 'Помилка реєстрації. Спробуйте пізніше.',
-  googleNotReady: 'Вхід через Google ще не підключено.',
-  loading: 'Створюємо твій акаунт. Зачекай, будь ласка...',
+  nameTooShort: uk.auth.nameTooShort,
+  emailInvalid: uk.auth.emailInvalid,
+  passwordTooShort: uk.auth.passwordTooShort,
+  passwordTooLong: uk.auth.passwordTooLong,
+  agreementRequired: uk.auth.termsRequired,
+  emailTakenBanner: uk.auth.emailTakenHint,
+  emailTakenField: uk.auth.emailTaken,
+  noConnection: uk.auth.noConnection,
+  genericError: uk.auth.registrationFailed,
+  googleNotReady: uk.auth.googleNotReady,
+  loading: uk.auth.creatingAccount,
 } as const;
 
 function validate(values: FormValues): FieldErrors {
@@ -314,8 +314,8 @@ export default function RegisterCard({
         <img src={logoIcon} alt="" className="register-logo-star" />
 
         <div className="register-heading">
-          <h3>Акаунт створено!</h3>
-          <p>Твоя подорож серед зірок починається ✦</p>
+          <h3>{uk.auth.accountCreated}</h3>
+          <p>{uk.auth.journeyBegins}</p>
         </div>
 
         <div className="register-success-badge">
@@ -323,11 +323,11 @@ export default function RegisterCard({
         </div>
 
         <h4 className="register-success-welcome">
-          Вітаємо у Stellora, {user.name.trim()}!
+          {uk.auth.welcomeToStellora}, {user.name.trim()}!
         </h4>
 
         <p className="register-success-note">
-          Розкажи трохи про себе, щоб ми зробили твою подорож особливою.
+          {uk.auth.profilePrompt}
         </p>
 
         <button
@@ -335,7 +335,7 @@ export default function RegisterCard({
           onClick={onSetupProfileClick ?? onLoginClick}
           className="register-submit"
         >
-          Налаштувати профіль
+          {uk.auth.setupProfile}
         </button>
 
         <button
@@ -343,17 +343,17 @@ export default function RegisterCard({
           onClick={onSkipClick ?? onLoginClick}
           className="register-skip-link"
         >
-          Пізніше, перейди до Stellora
+          {uk.auth.skipSetup}
         </button>
       </div>
     );
   }
 
   const submitLabel = loading
-    ? 'Реєструємо...'
+    ? uk.auth.registering
     : banner?.type === 'no-connection'
-      ? 'Спробувати ще раз'
-      : 'Зареєструватися';
+      ? uk.actions.tryAgain
+      : uk.auth.register;
 
   const hasError = (field: FieldName) => Boolean(fieldErrors[field]);
   const errorId = (field: FieldName) => `register-${field}-error`;
@@ -368,8 +368,8 @@ export default function RegisterCard({
       <img src={logoIcon} alt="" className="register-logo-star" />
 
       <div className="register-heading">
-        <h3>Створи свій акаунт</h3>
-        <p>Почни свою подорож серед зірок ✦</p>
+        <h3>{uk.auth.createAccount}</h3>
+        <p>{uk.auth.startJourney}</p>
       </div>
 
       <form className="register-form" onSubmit={handleSubmit} noValidate>
@@ -390,7 +390,7 @@ export default function RegisterCard({
               value={user.name}
               name="name"
               type="text"
-              placeholder="Ім’я"
+              placeholder={uk.auth.name}
               autoComplete="name"
               required
               disabled={loading}
@@ -418,7 +418,7 @@ export default function RegisterCard({
               value={user.email}
               name="email"
               type="email"
-              placeholder="Email"
+              placeholder={uk.auth.email}
               autoComplete="email"
               required
               disabled={loading}
@@ -446,7 +446,7 @@ export default function RegisterCard({
               value={user.password}
               type="password"
               name="password"
-              placeholder="Пароль"
+              placeholder={uk.auth.password}
               autoComplete="new-password"
               required
               disabled={loading}
@@ -479,7 +479,7 @@ export default function RegisterCard({
               onChange={handleForm}
             />
             <p>
-              Я погоджуюсь з Умовами користування та Політикою конфіденційності
+              {uk.auth.termsAgreement}
             </p>
           </label>
           {fieldErrors.agreement && (
@@ -499,7 +499,7 @@ export default function RegisterCard({
         </button>
       </form>
 
-      <div className="register-divider">або</div>
+      <div className="register-divider">{uk.auth.or}</div>
 
       <div>
         <button
@@ -509,18 +509,18 @@ export default function RegisterCard({
           disabled={loading}
         >
           <img src={googleIcon} alt="" />
-          <span>Продовжити з Google</span>
+          <span>{uk.auth.continueWithGoogle}</span>
         </button>
 
         <p className="register-footer">
-          Вже маєш акаунт?
+          {uk.auth.alreadyAccount}
           <button
             type="button"
             onClick={onLoginClick}
             className="register-login-link"
             disabled={loading}
           >
-            Увійти
+            {uk.auth.login}
           </button>
         </p>
       </div>

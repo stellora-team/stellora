@@ -1,4 +1,5 @@
 import { ApiError, authenticatedRequest } from './authService';
+import { uk } from '../locales/uk';
 
 export type FocusTargetKind = 'task' | 'goal' | 'none';
 
@@ -58,7 +59,7 @@ type Loose = Record<string, unknown>;
 export const NO_FOCUS_TARGET: FocusTarget = {
   kind: 'none',
   id: 'none',
-  title: 'Без прив’язки',
+  title: uk.focus.noTarget,
   sphere: null,
 };
 
@@ -77,19 +78,19 @@ const SPHERES = [
   'harmony',
 ];
 const CATEGORY_TO_SPHERE: Record<string, string> = {
-  Навчання: 'study',
-  Робота: 'work',
-  'Командна робота': 'work',
-  Саморозвиток: 'growth',
-  'Здоров’я': 'health',
+  [uk.categories.study]: 'study',
+  [uk.categories.work]: 'work',
+  [uk.categories.teamWork]: 'work',
+  [uk.categories.growth]: 'growth',
+  [uk.categories.health]: 'health',
   "Здоров'я": 'health',
+  [uk.categories.harmony]: 'harmony',
   Особисте: 'harmony',
   Відпочинок: 'hobby',
-  Фінанси: 'finance',
-  Побут: 'home',
-  Стосунки: 'relations',
-  Хобі: 'hobby',
-  Гармонія: 'harmony',
+  [uk.categories.finance]: 'finance',
+  [uk.categories.home]: 'home',
+  [uk.categories.relations]: 'relations',
+  [uk.categories.hobby]: 'hobby',
 };
 const RESTORE_DURATIONS = [25, 45, 60, 90, 120];
 const MAX_RESTORE_AGE_MS = 3 * 60 * 60 * 1000;
@@ -476,7 +477,7 @@ function resolveTarget(row: Loose, lookup?: FocusLookup): FocusTarget {
   return {
     kind,
     id,
-    title: typeof title === 'string' && title ? title : 'Фокус-сесія',
+    title: typeof title === 'string' && title ? title : uk.focus.title,
     sphere: null,
     categoryId: Number.isFinite(categoryId) ? categoryId : null,
   };

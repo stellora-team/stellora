@@ -9,6 +9,7 @@ import {
 import { fetchAllTasks } from '../services/homeService';
 import { loadFocusHistory } from '../services/focusService';
 import './ProfilePage.css';
+import { uk } from '../locales/uk';
 
 type NavKey =
   | 'home'
@@ -135,15 +136,15 @@ function Icon({ name, size = 20, className }: { name: IconName; size?: number; c
 }
 
 const NAV: { key: NavKey; label: string; icon: IconName }[] = [
-  { key: 'main', label: 'Головна', icon: 'home' },
-  { key: 'goals', label: 'Цілі', icon: 'book' },
-  { key: 'planner', label: 'Планувальник', icon: 'clipboard' },
-  { key: 'habits', label: 'Звички', icon: 'checkCircle' },
-  { key: 'focus', label: 'Фокус', icon: 'focusFill' },
-  { key: 'space', label: 'Космос', icon: 'star' },
-  { key: 'statistic', label: 'Статистика', icon: 'bars' },
-  { key: 'diary', label: 'Щоденник', icon: 'calendarCheck' },
-  { key: 'profile', label: 'Профіль', icon: 'user' },
+  { key: 'main', label: uk.navigation.home, icon: 'home' },
+  { key: 'goals', label: uk.navigation.goals, icon: 'book' },
+  { key: 'planner', label: uk.navigation.planner, icon: 'clipboard' },
+  { key: 'habits', label: uk.navigation.habits, icon: 'checkCircle' },
+  { key: 'focus', label: uk.navigation.focus, icon: 'focusFill' },
+  { key: 'space', label: uk.navigation.space, icon: 'star' },
+  { key: 'statistic', label: uk.navigation.statistics, icon: 'bars' },
+  { key: 'diary', label: uk.navigation.diary, icon: 'calendarCheck' },
+  { key: 'profile', label: uk.navigation.profile, icon: 'user' },
 ];
 
 const TIMEZONES = [
@@ -300,7 +301,7 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
         const currentUser = await getCurrentUser();
         if (!active) return;
         if (!currentUser) {
-          setStatus({ type: 'error', text: 'Сесію завершено. Увійдіть знову.' });
+          setStatus({ type: 'error', text: uk.states.sessionExpired });
           return;
         }
 
@@ -349,8 +350,8 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
           setStatus({
             type: 'error',
             text: error instanceof Error
-              ? `Не вдалося завантажити дані профілю: ${error.message}`
-              : 'Не вдалося завантажити дані профілю.',
+              ? `${uk.profile.loadFailed} ${error.message}`
+              : uk.profile.loadFailed,
           });
         }
       } finally {
@@ -376,7 +377,7 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
 
     if (savingProfile) return;
     if (name.length < 2) {
-      setStatus({ type: 'error', text: 'Ім’я має містити щонайменше 2 символи' });
+      setStatus({ type: 'error', text: uk.profile.usernameTooShort });
       return;
     }
 
@@ -411,13 +412,13 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
           timeZone: form.timezone,
         });
       }
-      setStatus({ type: 'ok', text: 'Зміни збережено ✓' });
+      setStatus({ type: 'ok', text: uk.profile.saved });
     } catch (error) {
       setStatus({
         type: 'error',
         text: error instanceof Error
-          ? `Не вдалося зберегти зміни: ${error.message}`
-          : 'Не вдалося зберегти зміни.',
+          ? `${uk.profile.saveFailed} ${error.message}`
+          : uk.profile.saveFailed,
       });
     } finally {
       setSavingProfile(false);
@@ -430,7 +431,7 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
   }
 
   const tzOptions = TIMEZONES.includes(form.timezone) ? TIMEZONES : [form.timezone, ...TIMEZONES];
-  const displayName = profile.username || 'Користувач';
+  const displayName = profile.username || uk.profile.defaultName;
 
   const stats = useMemo(() => {
     const hours = Math.round((focusMinutes / 60) * 10) / 10;
@@ -469,7 +470,7 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
       <div className="profile-body">
         {}
         <aside className="profile-sidebar">
-          <nav aria-label="Основна навігація">
+          <nav aria-label={uk.navigation.primary}>
             {NAV.filter((item) => item.key !== 'profile').map((item) => (
               <button
                 key={item.key}
@@ -489,7 +490,7 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
             onClick={() => go('profile')}
           >
             <Icon name="user" size={20} />
-            <span>Профіль</span>
+            <span>{uk.navigation.profile}</span>
           </button>
         </aside>
 
@@ -497,7 +498,7 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
         <main className="profile-content">
           <div className="profile-col">
             {}
-            <section className="profile-hero" aria-label="Профіль користувача">
+            <section className="profile-hero" aria-label={uk.profile.title}>
               <div className="profile-hero-glow" />
               <div className="profile-avatar" aria-hidden="true">
                 <Icon name="user" size={64} />
@@ -505,7 +506,7 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
               <div className="profile-hero-text">
                 <h1>{displayName}</h1>
                 <p className="profile-hero-email">{email || '—'}</p>
-                <p className="profile-hero-since">У Stellora з {formatSince(profile.createdAt)}</p>
+                <p className="profile-hero-since">{uk.profile.memberSince} {formatSince(profile.createdAt)}</p>
               </div>
               <img className="profile-hero-star" src={logoIcon} alt="" />
             </section>
@@ -513,27 +514,27 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
             {}
             <div className="profile-tabs" role="tablist">
               <button type="button" role="tab" aria-selected="true" className="profile-tab">
-                Особиста інформація
+                {uk.profile.personalInfo}
               </button>
             </div>
 
             {}
             <form className="profile-card profile-form-card" onSubmit={handleSubmit} noValidate>
-              <h2 className="profile-form-title">Особиста інформація</h2>
-              <p className="profile-form-sub">Переглядай та редагуй особисті дані.</p>
+              <h2 className="profile-form-title">{uk.profile.personalInfo}</h2>
+              <p className="profile-form-sub">{uk.profile.viewEditData}</p>
 
               <div className="profile-fields">
                 <div className="profile-field">
                   <span className="profile-field-icon">
                     <Icon name="user" size={20} />
                   </span>
-                  <label htmlFor="profile-username">Ім’я користувача</label>
+                  <label htmlFor="profile-username">{uk.profile.username}</label>
                   <input
                     id="profile-username"
                     type="text"
                     value={form.username}
                     maxLength={30}
-                    placeholder="username"
+                    placeholder={uk.profile.username}
                     autoComplete="nickname"
                     onChange={(e) => {
                       setForm((prev) => ({ ...prev, username: e.target.value }));
@@ -546,14 +547,14 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
                   <span className="profile-field-icon">
                     <Icon name="mail" size={20} />
                   </span>
-                  <label htmlFor="profile-email">Електронна пошта</label>
+                  <label htmlFor="profile-email">{uk.profile.email}</label>
                   <input
                     id="profile-email"
                     type="email"
                     value={email}
-                    placeholder="name@gmail.com"
+                    placeholder="name@example.com"
                     readOnly
-                    title="Email змінити не можна"
+                    title={uk.profile.emailCannotChange}
                   />
                 </div>
 
@@ -561,7 +562,7 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
                   <span className="profile-field-icon">
                     <Icon name="timerFill" size={20} />
                   </span>
-                  <label htmlFor="profile-timezone">Часовий пояс</label>
+                  <label htmlFor="profile-timezone">{uk.profile.timezone}</label>
                   <div className="profile-select">
                     <select
                       id="profile-timezone"
@@ -591,10 +592,10 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
                   {status?.text}
                 </p>
                 <button type="button" className="profile-btn profile-btn-cancel" onClick={handleCancel} disabled={!dirty || savingProfile || loadingProfile}>
-                  Скасувати
+                  {uk.actions.cancel}
                 </button>
                 <button type="submit" className="profile-btn profile-btn-save" disabled={!dirty || savingProfile || loadingProfile}>
-                  Зберегти зміни
+                  {uk.actions.saveChanges}
                 </button>
               </div>
             </form>
@@ -602,32 +603,32 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
 
           <div className="profile-col">
             {}
-            <section className="profile-card profile-activity" aria-label="Моя активність">
-              <h2 className="profile-activity-title">Моя активність</h2>
+            <section className="profile-card profile-activity" aria-label={uk.profile.activity}>
+              <h2 className="profile-activity-title">{uk.profile.activity}</h2>
               <div className="profile-stats">
                 <div className="profile-stat">
                   <Icon name="focusFill" size={20} className="profile-stat-icon is-pink" />
                   <strong>{stats.tasksTotal}</strong>
-                  <span>Задач</span>
-                  <small>{stats.tasksDone} виконано</small>
+                  <span>{uk.profile.tasks}</span>
+                  <small>{stats.tasksDone} {uk.profile.done}</small>
                 </div>
                 <div className="profile-stat">
                   <Icon name="checkCircle" size={20} className="profile-stat-icon is-violet" />
                   <strong>{loadingProfile ? '…' : stats.habitsTotal}</strong>
-                  <span>Звички</span>
-                  <small>{dashboardHabits ? `${stats.habitsActive} виконано сьогодні` : `${stats.habitsActive} активні`}</small>
+                  <span>{uk.navigation.habits}</span>
+                  <small>{dashboardHabits ? `${stats.habitsActive} ${uk.profile.completedToday}` : `${stats.habitsActive} ${uk.statistics.active}`}</small>
                 </div>
                 <div className="profile-stat">
                   <Icon name="timerFill" size={20} className="profile-stat-icon is-gold" />
                   <strong>{stats.hours}</strong>
-                  <span>Годин фокусу</span>
-                  <small>За місяць</small>
+                  <span>{uk.profile.focusHours}</span>
+                  <small>{uk.profile.month}</small>
                 </div>
               </div>
             </section>
 
             {}
-            <div className="profile-photo" role="img" aria-label="Космічний пейзаж" />
+            <div className="profile-photo" role="img" aria-label={uk.profile.cosmicLandscape} />
           </div>
         </main>
       </div>

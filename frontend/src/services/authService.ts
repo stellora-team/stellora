@@ -1,3 +1,5 @@
+import { uk } from '../locales/uk';
+
 export interface LoginCredentials {
   email: string;
   password: string;
@@ -60,10 +62,10 @@ export class ApiError extends Error {
 
 function translateApiMessage(message: string): string {
   if (/field password.*minimum length of 12.*maximum length of 128/i.test(message)) {
-    return 'Пароль має містити від 12 до 128 символів.';
+    return uk.auth.passwordLength;
   }
   if (/email.*not a valid e-?mail address/i.test(message)) {
-    return 'Введіть коректну адресу електронної пошти, наприклад name@gmail.com.';
+    return uk.auth.emailInvalid;
   }
   return message;
 }
@@ -82,16 +84,16 @@ function getApiErrorMessage(payload: unknown, status: number): string {
               /password/i.test(field) &&
               /minimum length|maximum length|length/i.test(message)
             ) {
-              return 'Пароль має містити від 12 до 128 символів.';
+              return uk.auth.passwordLength;
             }
             if (/email/i.test(field) && /already|exists|taken|duplicate/i.test(message)) {
-              return 'Ця електронна пошта вже зареєстрована.';
+              return uk.auth.emailAlreadyRegistered;
             }
             if (
               (/email/i.test(field) && /valid|format|address/i.test(message)) ||
               /e-?mail address/i.test(message)
             ) {
-              return 'Введіть коректну адресу електронної пошти, наприклад name@gmail.com.';
+              return uk.auth.emailInvalid;
             }
             return message;
           }),
@@ -103,11 +105,11 @@ function getApiErrorMessage(payload: unknown, status: number): string {
       (error.detail ? translateApiMessage(error.detail) : '') ||
       (error.message ? translateApiMessage(error.message) : '') ||
       error.title ||
-      `Помилка запиту до сервера (${status}).`
+      `${uk.auth.serverRequestFailed} (${status}).`
     );
   }
 
-  return `Помилка запиту до сервера (${status}).`;
+  return `${uk.auth.serverRequestFailed} (${status}).`;
 }
 
 async function request<T>(
@@ -137,7 +139,7 @@ async function request<T>(
     });
   } catch {
     throw new Error(
-      'Не вдалося зв’язатися із сервером. Перевірте підключення та спробуйте ще раз.',
+      uk.auth.serverConnectionFailed,
     );
   }
 
@@ -218,7 +220,7 @@ export async function authenticatedRequest<T>(
 ): Promise<T> {
   const session = readStoredSession();
   if (!session) {
-    throw new Error('Сесія завершилася. Увійдіть знову.');
+    throw new Error(uk.auth.sessionExpired);
   }
   return request<T>(path, options, session);
 }
@@ -254,7 +256,7 @@ export async function loginUser(
     !response.tokenType ||
     !response.expiresAtUtc
   ) {
-    throw new Error('Сервер повернув некоректну відповідь для входу.');
+    throw new Error(uk.auth.invalidLoginResponse);
   }
 
   saveSession(response, credentials.rememberMe);

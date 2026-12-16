@@ -21,6 +21,7 @@ import {
   type HabitCompletion,
 } from '../services/habitsService';
 import './HabitsPage.css';
+import { uk } from '../locales/uk';
 
 type NavKey =
   | 'main'
@@ -61,18 +62,18 @@ function formatDate(iso: string): string {
 }
 
 function formatFrequency(days: number[]): string {
-  if (days.length === 7) return 'Щодня';
-  if ([1, 2, 3, 4, 5].every((day) => days.includes(day)) && days.length === 5) return 'По буднях';
-  return 'За розкладом';
+  if (days.length === 7) return uk.habits.everyDay;
+  if ([1, 2, 3, 4, 5].every((day) => days.includes(day)) && days.length === 5) return uk.habits.weekdays;
+  return uk.habits.onSchedule;
 }
 
 type HabitFrequency = 'daily' | 'selected-days' | 'interval';
 type HabitModalMode = 'create' | 'edit';
 
 const frequencyOptions: Array<{ value: HabitFrequency; label: string }> = [
-  { value: 'daily', label: 'Щодня' },
-  { value: 'selected-days', label: 'У певні дні' },
-  { value: 'interval', label: 'Кожні N днів' },
+  { value: 'daily', label: uk.habits.everyDay },
+  { value: 'selected-days', label: uk.habits.selectedDays },
+  { value: 'interval', label: uk.habits.interval },
 ];
 
 function frequencyFromDays(days: number[]): HabitFrequency {
@@ -113,7 +114,7 @@ function HabitModal({
     event.preventDefault();
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      setFormError('Введіть назву звички.');
+      setFormError(uk.habits.formNameRequired);
       return;
     }
 
@@ -127,7 +128,7 @@ function HabitModal({
       });
     } catch (requestError) {
       setFormError(
-        requestError instanceof Error ? requestError.message : 'Не вдалося зберегти звичку.',
+        requestError instanceof Error ? requestError.message : uk.habits.saveError,
       );
     }
   }
@@ -138,7 +139,7 @@ function HabitModal({
       await onDelete();
     } catch (requestError) {
       setFormError(
-        requestError instanceof Error ? requestError.message : 'Не вдалося видалити звичку.',
+        requestError instanceof Error ? requestError.message : uk.habits.deleteError,
       );
     }
   }
@@ -154,20 +155,20 @@ function HabitModal({
       >
         <div className="habit-modal-heading">
           <h2 id="habit-modal-title">
-            {mode === 'create' ? 'Створити звичку' : 'Редагувати звичку'}
+            {mode === 'create' ? uk.habits.createHabit : uk.habits.editHabit}
           </h2>
-          <button type="button" className="habit-modal-close" onClick={onClose} aria-label="Закрити">
+          <button type="button" className="habit-modal-close" onClick={onClose} aria-label={uk.actions.close}>
             ×
           </button>
         </div>
         <form className="habit-modal-form" onSubmit={(event) => void submit(event)}>
           <label>
-            <span>Назва звички</span>
+            <span>{uk.habits.habitName}</span>
             <input
               autoFocus
               value={title}
               maxLength={60}
-              placeholder="Наприклад: Читати книгу"
+              placeholder={uk.habits.placeholder}
               onChange={(event) => {
                 setTitle(event.target.value);
                 setFormError('');
@@ -175,7 +176,7 @@ function HabitModal({
             />
           </label>
           <fieldset className="habit-frequency">
-            <legend>Регулярність</legend>
+            <legend>{uk.habits.regularity}</legend>
             <div className="habit-frequency-options">
               {frequencyOptions.map((option) => (
                 <button
@@ -193,14 +194,14 @@ function HabitModal({
           <div className={`habit-modal-actions${mode === 'edit' ? ' is-editing' : ''}`}>
             {mode === 'edit' && (
               <button type="button" className="habit-modal-delete" onClick={() => void remove()} disabled={busy}>
-                ▤ Видалити
+                ▤ {uk.actions.delete}
               </button>
             )}
             <button type="button" className="habit-modal-cancel" onClick={onClose} disabled={busy}>
-              Скасувати
+              {uk.actions.cancel}
             </button>
             <button type="submit" className="habit-modal-submit" disabled={busy}>
-              {busy ? 'Зберігаємо…' : mode === 'create' ? 'Створити звичку' : 'Зберегти зміни'}
+              {busy ? uk.actions.saving : mode === 'create' ? uk.habits.createHabit : uk.actions.saveChanges}
             </button>
           </div>
         </form>
@@ -247,7 +248,7 @@ export default function HabitsPage({
       setToday(data.dashboard.today);
       setSelectedId((current) => current || data.habits[0]?.id || '');
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Не вдалося завантажити звички.');
+      setError(requestError instanceof Error ? requestError.message : uk.habits.loadError);
     } finally {
       setLoading(false);
     }
@@ -266,7 +267,7 @@ export default function HabitsPage({
       setHistory(await getHabitHistory(habitId));
     } catch (requestError) {
       setHistory([]);
-      setError(requestError instanceof Error ? requestError.message : 'Не вдалося завантажити історію звички.');
+      setError(requestError instanceof Error ? requestError.message : uk.habits.loadHistoryError);
     } finally {
       setHistoryLoading(false);
     }
@@ -316,7 +317,7 @@ export default function HabitsPage({
         setSelectedId(habit.id);
       }
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : 'Не вдалося оновити виконання звички.');
+      setError(requestError instanceof Error ? requestError.message : uk.habits.updateCompletionError);
     } finally {
       setBusyId('');
     }
@@ -344,7 +345,7 @@ export default function HabitsPage({
     if (modalBusy) return;
     const categoryId = details.categoryId || defaultCategoryId;
     if (!categoryId) {
-      throw new Error('Не вдалося визначити категорію для звички.');
+      throw new Error(uk.habits.categoryError);
     }
     setModalBusy(true);
     try {
@@ -363,7 +364,7 @@ export default function HabitsPage({
 
   async function removeHabit() {
     if (!editingHabit || modalBusy) return;
-    if (!window.confirm(`Видалити звичку «${editingHabit.title}»?`)) return;
+    if (!window.confirm(`${uk.habits.deleteConfirmation} «${editingHabit.title}»?`)) return;
     setModalBusy(true);
     try {
       await deleteHabit(editingHabit.id);
@@ -388,33 +389,33 @@ export default function HabitsPage({
   return (
     <div className="habits-page">
       <header className="habits-header">
-        <button type="button" className="habits-back" onClick={onBack}>← На головну</button>
+        <button type="button" className="habits-back" onClick={onBack}>← {uk.actions.backHome}</button>
         <div className="habits-brand">Stellora<img src={logoIcon} alt="" /></div>
-        <span className="habits-greeting">{userName ? `Привіт, ${userName}` : ''}</span>
+        <span className="habits-greeting">{userName ? `${uk.habits.greeting}, ${userName}` : ''}</span>
       </header>
       <main className="habits-content">
         <div className="habits-heading">
           <div>
-            <p className="habits-eyebrow">ЩОДЕННИЙ ПРОГРЕС</p>
-            <h1>Мої звички</h1>
+            <p className="habits-eyebrow">{uk.habits.dailyProgress}</p>
+            <h1>{uk.habits.title}</h1>
           </div>
           <div className="habits-heading-actions">
             <button type="button" className="habit-add-button" onClick={openCreateHabitModal}>
-              Нова звичка
+              {uk.habits.newHabit}
             </button>
-            <button type="button" className="habits-back secondary" onClick={onBack}>Повернутися</button>
+            <button type="button" className="habits-back secondary" onClick={onBack}>{uk.actions.backHome}</button>
           </div>
         </div>
-        {error && <div className="habits-error" role="alert"><span>{error}</span><button type="button" onClick={() => void loadHabits()}>Спробувати ще раз</button></div>}
+        {error && <div className="habits-error" role="alert"><span>{error}</span><button type="button" onClick={() => void loadHabits()}>{uk.actions.retry}</button></div>}
         {loading ? (
-          <div className="habits-empty" role="status">Завантажуємо звички…</div>
+          <div className="habits-empty" role="status">{uk.home.loadingHabits}</div>
         ) : habits.length === 0 ? (
-          <div className="habits-empty">У тебе ще немає звичок. Додай першу на головній сторінці.</div>
+          <div className="habits-empty">{uk.habits.noHabits}</div>
         ) : (
           <div className="habits-layout">
             <section className="habits-list-card">
               <div className="habits-list-heading">
-                <h2>Список звичок</h2>
+                <h2>{uk.habits.list}</h2>
               </div>
               <ul>
                 {habits.map((habit) => {
@@ -429,7 +430,7 @@ export default function HabitsPage({
                         type="button"
                         role="checkbox"
                         aria-checked={done}
-                        aria-label={`Виконано сьогодні: ${habit.title}`}
+                        aria-label={`${uk.habits.completedToday}: ${habit.title}`}
                         className={`habit-check${done ? ' is-done' : ''}`}
                         disabled={busyId === habit.id}
                         onClick={() => void toggleToday(habit)}
@@ -439,7 +440,7 @@ export default function HabitsPage({
                       <button
                         type="button"
                         className="habit-menu-button"
-                        aria-label={`Редагувати звичку: ${habit.title}`}
+                        aria-label={`${uk.habits.editHabitLabel}: ${habit.title}`}
                         onClick={(event) => handleHabitMenuClick(event, habit)}
                       >
                         ⋮
@@ -452,21 +453,21 @@ export default function HabitsPage({
             {selectedHabit && (
               <section className="habit-history-card">
                 <div className="habit-history-heading">
-                  <div><p className="habits-eyebrow">ІСТОРІЯ ВИКОНАНЬ</p><h2>{selectedHabit.title}</h2></div>
-                  <div className="habit-streak"><strong>{streak}</strong><span>днів серії</span></div>
+                  <div><p className="habits-eyebrow">{uk.habits.history}</p><h2>{selectedHabit.title}</h2></div>
+                  <div className="habit-streak"><strong>{streak}</strong><span>{uk.habits.streak}</span></div>
                 </div>
-                {historyLoading ? <p className="habits-muted" role="status">Завантажуємо історію…</p> : (
+                {historyLoading ? <p className="habits-muted" role="status">{uk.home.loadingHistory}</p> : (
                   <>
-                    <div className="habit-calendar" aria-label="Останні 30 днів">
+                    <div className="habit-calendar" aria-label={uk.habits.last30Days}>
                       {calendarDays.map((date) => (
                         <div key={date} className={`habit-calendar-day${completedDates.has(date) ? ' is-done' : ''}${date === today ? ' is-today' : ''}`} title={formatDate(date)}>
                           <span>{new Date(`${date}T00:00:00`).getDate()}</span>
                         </div>
                       ))}
                     </div>
-                    {history.length === 0 ? <p className="habits-muted">Ще немає жодної відмітки. Виконай звичку сьогодні.</p> : (
+                    {history.length === 0 ? <p className="habits-muted">{uk.habits.noHistory}</p> : (
                       <ul className="habit-history-list">
-                        {history.map((item) => <li key={item.id}><span>{formatDate(item.completedOn)}</span><b>Виконано</b></li>)}
+                        {history.map((item) => <li key={item.id}><span>{formatDate(item.completedOn)}</span><b>{uk.habits.completedCount}</b></li>)}
                       </ul>
                     )}
                   </>
@@ -487,11 +488,11 @@ export default function HabitsPage({
           onDelete={removeHabit}
         />
       )}
-      <nav className="habits-mobile-nav" aria-label="Навігація">
-        <button type="button" onClick={onBack}>Головна</button>
-        <button type="button" className="is-active">Звички</button>
-        <button type="button" onClick={() => onNavigate?.('space')}>Космос</button>
-        <button type="button" onClick={() => onNavigate?.('profile')}>Профіль</button>
+      <nav className="habits-mobile-nav" aria-label={uk.navigation.primary}>
+        <button type="button" onClick={onBack}>{uk.navigation.home}</button>
+        <button type="button" className="is-active">{uk.navigation.habits}</button>
+        <button type="button" onClick={() => onNavigate?.('space')}>{uk.navigation.space}</button>
+        <button type="button" onClick={() => onNavigate?.('profile')}>{uk.navigation.profile}</button>
       </nav>
     </div>
   );

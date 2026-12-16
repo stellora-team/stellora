@@ -6,15 +6,16 @@ import {
   type ApiTask,
 } from './homeService';
 import { loadFocusHistory, type FocusHistoryRecord } from './focusService';
+import { uk } from '../locales/uk';
 
 export type StatisticsPeriod = '7d' | '30d' | 'all';
 export type StatisticsCategoryId = number | null;
 const VALID_STATISTICS_CATEGORY_IDS = new Set([1, 2, 3, 4, 5, 6, 8, 9, 10]);
 
 export const STATISTICS_PERIODS: { key: StatisticsPeriod; label: string }[] = [
-  { key: '7d', label: '7 днів' },
-  { key: '30d', label: '30 днів' },
-  { key: 'all', label: 'Весь час' },
+  { key: '7d', label: uk.statistics.periods[0] },
+  { key: '30d', label: uk.statistics.periods[1] },
+  { key: 'all', label: uk.statistics.periods[2] },
 ];
 
 export type ChartPoint = { label: string; value: number };
@@ -43,7 +44,7 @@ type HabitStatisticsResponse = {
   days: { date: string; completedCount: number }[];
 };
 
-const WEEK_LABELS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+const WEEK_LABELS = [...uk.calendar.weekdaysShort];
 
 function addDays(date: Date, amount: number): Date {
   const result = new Date(date);
@@ -86,12 +87,12 @@ function matchesCategory(
   if (String(categoryId) === String(selectedCategoryId)) return true;
 
   const labelsById: Record<number, string[]> = {
-    1: ["Здоров'я", 'Здоров’я'],
-    2: ['Навчання'],
-    3: ['Робота'],
-    4: ['Фінанси'],
-    5: ['Стосунки'],
-    6: ['Саморозвиток'],
+    1: [uk.categories.health, "Здоров'я"],
+    2: [uk.categories.study],
+    3: [uk.categories.work],
+    4: [uk.categories.finance],
+    5: [uk.categories.relations],
+    6: [uk.categories.growth],
   };
   return Boolean(categoryLabel && labelsById[selectedCategoryId]?.includes(categoryLabel));
 }
@@ -109,8 +110,8 @@ function getMondayIndex(date: Date): number {
 
 function getWeekLabels(period: StatisticsPeriod): string[] {
   if (period === '7d') return WEEK_LABELS;
-  if (period === '30d') return ['1 тиж.', '2 тиж.', '3 тиж.', '4 тиж.', '5 тиж.'];
-  return ['1 міс.', '2 міс.', '3 міс.', '4 міс.', '5 міс.', '6 міс.'];
+  if (period === '30d') return Array.from({ length: 5 }, (_, i) => `${i + 1} ${uk.statistics.week}`);
+  return Array.from({ length: 6 }, (_, i) => `${i + 1} ${uk.statistics.month}`);
 }
 
 function getBucketIndex(date: Date, period: StatisticsPeriod, now: Date): number {

@@ -14,6 +14,7 @@ import {
   type GoalStatus,
 } from '../services/homeService';
 import './GoalsPage.css';
+import { uk } from '../locales/uk';
 
 type NavId =
   | 'home'
@@ -101,55 +102,55 @@ type CategoryLoadState = 'loading' | 'ready' | 'error';
 
 const CATEGORY_STYLES: Record<CategoryKey, CategoryStyle> = {
   health: {
-    label: 'Здоров’я',
+    label: uk.categories.health,
     icon: 'health',
     color: '#9ed978',
     background: '#252a37',
   },
   learning: {
-    label: 'Навчання',
+    label: uk.categories.study,
     icon: 'book',
     color: '#bd68f2',
     background: '#2c1a47',
   },
   work: {
-    label: 'Робота',
+    label: uk.categories.work,
     icon: 'work',
     color: '#e56b59',
     background: '#34202a',
   },
   growth: {
-    label: 'Саморозвиток',
+    label: uk.categories.growth,
     icon: 'sprout',
     color: '#e6d651',
     background: '#33302c',
   },
   relationships: {
-    label: 'Стосунки',
+    label: uk.categories.relations,
     icon: 'people',
     color: '#d766cf',
     background: '#341c36',
   },
   finance: {
-    label: 'Фінанси',
+    label: uk.categories.finance,
     icon: 'wallet',
     color: '#e58a76',
     background: '#34252e',
   },
   household: {
-    label: 'Побут',
+    label: uk.categories.home,
     icon: 'house',
     color: '#a8d875',
     background: '#292f2b',
   },
   hobby: {
-    label: 'Хоббі',
+    label: uk.categories.hobby,
     icon: 'palette',
     color: '#a08bf3',
     background: '#2c2244',
   },
   harmony: {
-    label: 'Гармонія',
+    label: uk.categories.harmony,
     icon: 'harmony',
     color: '#62c7ed',
     background: '#1e2d40',
@@ -169,21 +170,21 @@ const CATEGORY_MATCHES: Record<CategoryKey, string[]> = {
 };
 
 const STATUS_LABELS: Record<GoalStatus, string> = {
-  Created: 'Створено',
-  Active: 'У процесі',
-  ProgressUpdated: 'У процесі',
-  Completed: 'Завершено',
+  Created: uk.goals.statusCreated,
+  Active: uk.goals.statusInProgress,
+  ProgressUpdated: uk.goals.statusInProgress,
+  Completed: uk.goals.completedStatus,
 };
 
 const NAV_ITEMS: { id: NavId; label: string; icon: IconName }[] = [
-  { id: 'home', label: 'Головна', icon: 'home' },
-  { id: 'goals', label: 'Цілі', icon: 'goals' },
-  { id: 'planner', label: 'Планувальник', icon: 'planner' },
-  { id: 'habits', label: 'Звички', icon: 'habits' },
-  { id: 'focus', label: 'Фокус', icon: 'focus' },
-  { id: 'space', label: 'Космос', icon: 'space' },
-  { id: 'statistics', label: 'Статистика', icon: 'statistics' },
-  { id: 'daily', label: 'Щоденник', icon: 'daily' },
+  { id: 'home', label: uk.navigation.home, icon: 'home' },
+  { id: 'goals', label: uk.navigation.goals, icon: 'goals' },
+  { id: 'planner', label: uk.navigation.planner, icon: 'planner' },
+  { id: 'habits', label: uk.navigation.habits, icon: 'habits' },
+  { id: 'focus', label: uk.navigation.focus, icon: 'focus' },
+  { id: 'space', label: uk.navigation.space, icon: 'space' },
+  { id: 'statistics', label: uk.navigation.statistics, icon: 'statistics' },
+  { id: 'daily', label: uk.navigation.diary, icon: 'daily' },
 ];
 
 const ICONS: Record<IconName, ReactNode> = {
@@ -471,7 +472,7 @@ function getCategoryStyle(category?: ApiCategory): CategoryStyle {
   return key
     ? CATEGORY_STYLES[key]
     : {
-        label: category?.name ?? 'Категорія',
+        label: category?.name ?? uk.fields.category,
         icon: 'star',
         color: '#b35cff',
         background: '#2c1a47',
@@ -480,9 +481,9 @@ function getCategoryStyle(category?: ApiCategory): CategoryStyle {
 
 function formatDeadline(deadlineUtc: string): string {
   const date = new Date(deadlineUtc);
-  if (Number.isNaN(date.getTime())) return 'Дедлайн не вказано';
+  if (Number.isNaN(date.getTime())) return uk.goals.deadlineMissing;
 
-  return `До ${date.toLocaleDateString('uk-UA', {
+  return `${uk.goals.deadlinePrefix} ${date.toLocaleDateString('uk-UA', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -691,12 +692,12 @@ function GoalEditorModal({
       >
         <div className="goal-modal-heading">
           <h2 id="goal-editor-title">
-            {mode === 'create' ? 'Нова ціль' : 'Редагувати ціль'}
+            {mode === 'create' ? uk.goals.newGoal : uk.goals.editTitle}
           </h2>
           <button
             type="button"
             className="goal-modal-close"
-            aria-label="Закрити"
+            aria-label={uk.actions.close}
             onClick={onClose}
             disabled={busy}
           >
@@ -707,13 +708,13 @@ function GoalEditorModal({
         <form className="goal-editor-form" onSubmit={submit} noValidate>
           <label className="goal-form-field">
             <span>
-              Назва цілі <b>*</b>
+              {uk.goals.name} <b>*</b>
             </span>
             <input
               autoFocus
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="Введіть назву цілі"
+              placeholder={uk.goals.enterName}
               maxLength={120}
               required
               disabled={busy}
@@ -721,11 +722,11 @@ function GoalEditorModal({
           </label>
 
           <label className="goal-form-field">
-            <span>Опис</span>
+            <span>{uk.fields.description}</span>
             <textarea
               value={description}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="Додайте опис цілі"
+              placeholder={uk.goals.addDescription}
               rows={3}
               maxLength={1000}
               disabled={busy}
@@ -736,7 +737,7 @@ function GoalEditorModal({
             className={`goal-form-field goal-category-field${categoryOpen ? ' is-open' : ''}`}
           >
             <span id="goal-category-label">
-              Категорія <b>*</b>
+              {uk.fields.category} <b>*</b>
             </span>
             <button
               type="button"
@@ -759,7 +760,7 @@ function GoalEditorModal({
               ) : (
                 <Icon name="book" className="goal-category-placeholder-icon" />
               )}
-              <span>{selectedCategory?.name ?? 'Обери категорію'}</span>
+              <span>{selectedCategory?.name ?? uk.fields.chooseCategory}</span>
               <Icon name="chevron" className="goal-dropdown-chevron" />
             </button>
             {categoryOpen && (
@@ -771,16 +772,16 @@ function GoalEditorModal({
                 {categories.length === 0 ? (
                   <div className="goal-category-empty" role="status">
                     {categoryLoadState === 'loading' ? (
-                      'Завантажуємо категорії…'
+                      uk.goals.loadingCategories
                     ) : categoryLoadState === 'error' ? (
                       <>
-                        <span>Не вдалося завантажити категорії.</span>
+                        <span>{uk.goals.categoriesLoadError}</span>
                         <button type="button" onClick={onRetryCategories}>
-                          Спробувати ще раз
+                          {uk.actions.retry}
                         </button>
                       </>
                     ) : (
-                      'Категорії поки недоступні.'
+                      uk.goals.categoriesUnavailableHint
                     )}
                   </div>
                 ) : (
@@ -817,7 +818,7 @@ function GoalEditorModal({
             className={`goal-form-field goal-date-field${calendarOpen ? ' is-open' : ''}`}
           >
             <span id="goal-deadline-label">
-              Дедлайн <b>*</b>
+              {uk.goals.deadline} <b>*</b>
             </span>
             <button
               type="button"
@@ -834,7 +835,7 @@ function GoalEditorModal({
             >
               <Icon name="calendar" />
               <span className={deadline ? '' : 'is-placeholder'}>
-                {deadline ? displayDate(deadline) : 'Оберіть дату'}
+                {deadline ? displayDate(deadline) : uk.goals.chooseDeadline}
               </span>
               <Icon name="calendar" className="goal-date-trigger-end" />
             </button>
@@ -842,12 +843,12 @@ function GoalEditorModal({
               <section
                 className="goal-calendar-popup"
                 role="dialog"
-                aria-label="Оберіть дедлайн"
+                aria-label={uk.goals.chooseDeadline}
               >
                 <div className="goal-calendar-heading">
                   <button
                     type="button"
-                    aria-label="Попередній місяць"
+                    aria-label={uk.calendar.previousMonth}
                     onClick={() => shiftMonth(-1)}
                   >
                     <Icon name="chevronLeft" />
@@ -855,14 +856,14 @@ function GoalEditorModal({
                   <strong>{calendarMonthLabel(visibleMonth)}</strong>
                   <button
                     type="button"
-                    aria-label="Наступний місяць"
+                    aria-label={uk.calendar.nextMonth}
                     onClick={() => shiftMonth(1)}
                   >
                     <Icon name="chevronRight" />
                   </button>
                 </div>
                 <div className="goal-calendar-grid">
-                  {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'].map((weekday) => (
+                  {uk.calendar.weekdaysShort.map((weekday) => (
                     <span className="goal-calendar-weekday" key={weekday}>
                       {weekday}
                     </span>
@@ -902,7 +903,7 @@ function GoalEditorModal({
                     className="goal-calendar-clear"
                     onClick={() => setDeadline('')}
                   >
-                    Очистити
+                    {uk.fields.clear}
                   </button>
                   <button
                     type="button"
@@ -919,7 +920,7 @@ function GoalEditorModal({
                       setCalendarOpen(false);
                     }}
                   >
-                    Сьогодні
+                    {uk.states.today}
                   </button>
                 </div>
               </section>
@@ -936,7 +937,7 @@ function GoalEditorModal({
                 onClick={onRequestDelete}
                 disabled={busy}
               >
-                Видалити
+                {uk.actions.delete}
               </button>
             )}
             <button
@@ -945,14 +946,14 @@ function GoalEditorModal({
               onClick={onClose}
               disabled={busy}
             >
-              Скасувати
+              {uk.actions.cancel}
             </button>
             <button type="submit" className="goal-save-button" disabled={busy}>
               {busy
-                ? 'Зберігаємо…'
+                ? uk.actions.saving
                 : mode === 'create'
-                  ? 'Створити ціль'
-                  : 'Зберегти зміни'}
+                  ? uk.goals.newGoal
+                  : uk.actions.saveChanges}
             </button>
           </div>
         </form>
@@ -991,11 +992,11 @@ function DeleteGoalModal({
         <span className="goal-delete-icon">
           <Icon name="trash" />
         </span>
-        <h2 id="goal-delete-title">Видалити ціль?</h2>
+        <h2 id="goal-delete-title">{uk.goals.deleteGoal}</h2>
         <p id="goal-delete-description">
-          Ви впевнені, що хочеш видалити ціль «{goal.title}»?
+          {uk.goals.deletePrompt} «{goal.title}»?
           <br />
-          <strong>Цю дію буде неможливо скасувати.</strong>
+          <strong>{uk.goals.deleteConfirmation}</strong>
         </p>
         <div className="goal-delete-actions">
           <button
@@ -1004,7 +1005,7 @@ function DeleteGoalModal({
             onClick={onCancel}
             disabled={busy}
           >
-            Скасувати
+            {uk.actions.cancel}
           </button>
           <button
             type="button"
@@ -1012,7 +1013,7 @@ function DeleteGoalModal({
             onClick={onConfirm}
             disabled={busy}
           >
-            {busy ? 'Видаляємо…' : 'Видалити'}
+            {busy ? uk.actions.deleting : uk.actions.delete}
           </button>
         </div>
       </section>
@@ -1053,12 +1054,12 @@ function GoalDetails({
   });
 
   return (
-    <section className="goal-details-view" aria-label="Деталі цілі">
+    <section className="goal-details-view" aria-label={uk.goals.details}>
       <button type="button" className="goal-details-back" onClick={onBack}>
         <Icon name="chevronLeft" />
-        <span>Мої цілі</span>
+        <span>{uk.goals.title}</span>
         <span aria-hidden="true">/</span>
-        <span>Деталі цілі</span>
+        <span>{uk.goals.details}</span>
       </button>
 
       <section
@@ -1091,11 +1092,11 @@ function GoalDetails({
         <div className="goal-details-actions">
           <button type="button" className="goal-details-edit" onClick={onEdit}>
             <Icon name="edit" />
-            <span>Редагувати</span>
+            <span>{uk.actions.edit}</span>
           </button>
           <button type="button" className="goal-details-delete" onClick={onDelete}>
             <Icon name="trash" />
-            <span>Видалити</span>
+            <span>{uk.actions.delete}</span>
           </button>
         </div>
         <div className="goal-details-meta">
@@ -1111,24 +1112,24 @@ function GoalDetails({
           </span>
           <span className="goal-details-deadline">
             <Icon name="calendar" />
-            <span>Дедлайн: {longDeadline}</span>
+            <span>{uk.goals.deadlineLabel}: {longDeadline}</span>
           </span>
         </div>
       </section>
 
       <div className="goal-details-panels">
         <section className="goal-details-panel">
-          <h2>Опис цілі</h2>
-          <p>{goal.description?.trim() || 'Опис цілі не додано.'}</p>
+          <h2>{uk.goals.description}</h2>
+          <p>{goal.description?.trim() || uk.goals.descriptionMissing}</p>
         </section>
         <section className="goal-details-panel goal-details-progress-panel">
-          <h2>Прогрес цілі</h2>
+          <h2>{uk.goals.progress}</h2>
           <div className="goal-details-progress-content">
             <div
               className={`goal-details-progress-ring${progress === 100 ? ' is-completed' : ''}`}
               style={progressStyle}
               role="progressbar"
-              aria-label={`Прогрес цілі «${goal.title}»`}
+              aria-label={`${uk.goals.progressLabel} «${goal.title}»`}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={progress}
@@ -1136,20 +1137,20 @@ function GoalDetails({
               <span>{progress}%</span>
             </div>
             <p>
-              Прогрес розраховується на основі виконання пов&apos;язаних завдань
+              {uk.goals.linkedProgress}
             </p>
           </div>
         </section>
         <section className="goal-details-panel goal-details-related-panel">
           <div className="goal-details-related-heading">
-            <h2>Пов&apos;язані завдання</h2>
+            <h2>{uk.goals.linkedTasks}</h2>
             <button
               type="button"
               className="goal-related-add-button"
               onClick={onAddTask}
             >
               <Icon name="plus" />
-              <span>Додати завдання</span>
+              <span>{uk.goals.addTask}</span>
             </button>
           </div>
           {goal.tasks && goal.tasks.length > 0 ? (
@@ -1161,9 +1162,9 @@ function GoalDetails({
           ) : (
             <div className="goal-related-empty">
               <Icon name="constellation" className="goal-related-empty-art" />
-              <h3>Поки немає пов&apos;язаних завдань</h3>
+              <h3>{uk.goals.noLinkedTasks}</h3>
               <p>
-                Додай перше завдання, щоб почати відстежувати прогрес цілі
+                {uk.goals.firstTaskHint}
               </p>
             </div>
           )}
@@ -1204,8 +1205,8 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
       setLoaded(true);
     } catch (requestError) {
       setErrorToast({
-        title: 'Помилка завантаження',
-        message: 'Не вдалося завантажити цілі. Спробуйте ще раз.',
+        title: uk.goals.loadErrorTitle,
+        message: uk.goals.loadFailed,
         ...(requestError instanceof Error && requestError.message
           ? { detail: requestError.message }
           : {}),
@@ -1240,8 +1241,8 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
 
   function showSaveError(requestError?: unknown) {
     setErrorToast({
-      title: 'Помилка збереження',
-      message: 'Некоректний дедлайн або незаповнена назва',
+      title: uk.goals.saveErrorTitle,
+      message: uk.goals.invalidGoal,
       ...(requestError instanceof Error && requestError.message
         ? { detail: requestError.message }
         : {}),
@@ -1250,8 +1251,8 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
 
   function showDeleteError(requestError: unknown) {
     setErrorToast({
-      title: 'Помилка видалення',
-      message: 'Не вдалося видалити ціль. Спробуйте ще раз.',
+      title: uk.goals.deleteErrorTitle,
+      message: uk.goals.deleteFailed,
       ...(requestError instanceof Error && requestError.message
         ? { detail: requestError.message }
         : {}),
@@ -1318,7 +1319,7 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
       </header>
 
       <div className="goals-shell">
-        <aside className="goals-sidebar" aria-label="Головне меню">
+        <aside className="goals-sidebar" aria-label={uk.navigation.mainMenu}>
           <nav className="goals-nav">
             {NAV_ITEMS.map((item) => (
               <button
@@ -1341,7 +1342,7 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
             onClick={() => onNavigate?.('profile')}
           >
             <Icon name="user" className="goals-nav-icon" />
-            <span>Профіль</span>
+            <span>{uk.navigation.profile}</span>
           </button>
         </aside>
 
@@ -1361,39 +1362,39 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
             className="goals-banner"
           >
             <Icon name="goals" className="goals-banner-icon" />
-           <h1 style={{ color: 'white' }}>Цілі</h1>
+           <h1 style={{ color: 'white' }}>{uk.goals.title}</h1>
           </section>
 
-          <section className="goals-summary" aria-label="Підсумок цілей">
+          <section className="goals-summary" aria-label={uk.goals.summary}>
             <article className="goals-summary-card">
               <span className="goals-summary-icon is-total">
                 <Icon name="target" />
               </span>
               <strong>{loaded ? totalCount : '—'}</strong>
-              <span>цілі</span>
+              <span>{uk.goals.goals}</span>
             </article>
             <article className="goals-summary-card">
               <span className="goals-summary-icon is-active">
                 <Icon name="active" />
               </span>
               <strong>{loaded ? activeCount : '—'}</strong>
-              <span>активні</span>
+              <span>{uk.goals.active}</span>
             </article>
             <article className="goals-summary-card">
               <span className="goals-summary-icon is-completed">
                 <Icon name="completed" />
               </span>
               <strong>{loaded ? completedCount : '—'}</strong>
-              <span>завершені</span>
+              <span>{uk.goals.completed}</span>
             </article>
           </section>
 
           <div className="goals-list-heading">
-            <h2>Список цілей</h2>
+            <h2>{uk.goals.goalsList}</h2>
             <div className="goals-heading-actions">
               <label className="goals-status-filter">
                 <span className="goals-visually-hidden">
-                  Фільтр за статусом
+                  {uk.goals.filterStatus}
                 </span>
                 <select
                   value={statusFilter}
@@ -1404,11 +1405,11 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
                     );
                   }}
                 >
-                  <option value="all">Усі статуси</option>
-                  <option value="Created">Нові</option>
-                  <option value="Active">Активні</option>
-                  <option value="ProgressUpdated">У процесі</option>
-                  <option value="Completed">Завершені</option>
+                  <option value="all">{uk.goals.allStatuses}</option>
+                  <option value="Created">{uk.goals.newStatus}</option>
+                  <option value="Active">{uk.goals.activeStatus}</option>
+                  <option value="ProgressUpdated">{uk.goals.statusInProgress}</option>
+                  <option value="Completed">{uk.goals.completedStatus}</option>
                 </select>
               </label>
               <button
@@ -1417,21 +1418,21 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
                 onClick={() => setEditor({ mode: 'create' })}
               >
                 <Icon name="plus" />
-                <span>Нова ціль</span>
+                <span>{uk.goals.newGoal}</span>
               </button>
             </div>
           </div>
 
           {loading && !loaded ? (
             <div className="goals-feedback" role="status">
-              Завантажуємо цілі…
+              {uk.goals.loading}
             </div>
           ) : !loaded ? (
             <div className="goals-feedback goals-load-failed">
-              <h2>Не вдалося завантажити цілі</h2>
-              <p>Спробуйте оновити список трохи пізніше.</p>
+              <h2>{uk.goals.loadErrorTitle}</h2>
+              <p>{uk.goals.loadErrorDescription}</p>
               <button type="button" onClick={() => void loadGoals()}>
-                Спробувати ще раз
+                {uk.actions.retry}
               </button>
             </div>
           ) : totalCount === 0 ? (
@@ -1439,21 +1440,21 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
               <span className="goals-empty-icon">
                 <Icon name="constellation" />
               </span>
-              <h2>Поки немає цілей</h2>
-              <p>Створи свою першу ціль і зроби крок назустріч мріям.</p>
+              <h2>{uk.goals.noGoals}</h2>
+              <p>{uk.goals.emptyDescription}</p>
               <button
                 type="button"
                 className="goals-add-button"
                 onClick={() => setEditor({ mode: 'create' })}
               >
                 <Icon name="plus" />
-                <span>Нова ціль</span>
+                <span>{uk.goals.newGoal}</span>
               </button>
             </section>
           ) : visibleGoals.length === 0 ? (
-            <div className="goals-feedback">Немає цілей із таким статусом.</div>
+            <div className="goals-feedback">{uk.goals.noStatusGoals}</div>
           ) : (
-            <section className="goals-grid" aria-label="Цілі">
+            <section className="goals-grid" aria-label={uk.navigation.goals}>
               {visibleGoals.map((goal) => {
                 const category = getCategory(goal.categoryId, categories);
                 const categoryStyle = getCategoryStyle(category);
@@ -1506,7 +1507,7 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
                         <button
                           type="button"
                           className="goal-menu-trigger"
-                          aria-label={`Дії для цілі: ${goal.title}`}
+                          aria-label={`${uk.goals.actions}: ${goal.title}`}
                           aria-expanded={openMenuId === goal.id}
                           onClick={() =>
                             setOpenMenuId((current) =>
@@ -1528,7 +1529,7 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
                                 setOpenMenuId('');
                               }}
                             >
-                              Редагувати
+                              {uk.actions.edit}
                             </button>
                             <button
                               type="button"
@@ -1538,7 +1539,7 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
                                 setOpenMenuId('');
                               }}
                             >
-                              Видалити
+                              {uk.actions.delete}
                             </button>
                           </div>
                         )}
@@ -1546,13 +1547,13 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
                     </div>
 
                     <div className="goal-progress-heading">
-                      <span>Прогрес</span>
+                      <span>{uk.goals.progress}</span>
                       <strong>{progress}%</strong>
                     </div>
                     <div
                       className={`goal-progress-track${isCompleted ? ' is-completed' : ''}`}
                       role="progressbar"
-                      aria-label={`Прогрес цілі «${goal.title}»`}
+                      aria-label={`${uk.goals.progressLabel} «${goal.title}»`}
                       aria-valuemin={0}
                       aria-valuemax={100}
                       aria-valuenow={progress}
@@ -1573,7 +1574,7 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
                           setDetailsGoal(goal);
                         }}
                       >
-                        <span>Деталі</span>
+                        <span>{uk.goals.details}</span>
                         <Icon name="arrow" />
                       </button>
                     </div>
@@ -1627,7 +1628,7 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
           </div>
           <button
             type="button"
-            aria-label="Закрити повідомлення"
+            aria-label={uk.goals.closeNotice}
             onClick={() => setErrorToast(null)}
           >
             <Icon name="close" />

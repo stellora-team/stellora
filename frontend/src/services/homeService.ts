@@ -1,4 +1,5 @@
 import { ApiError, authenticatedRequest } from './authService';
+import { uk } from '../locales/uk';
 
 export interface ApiCategory {
   id: string;
@@ -87,38 +88,40 @@ const UI_CATEGORY_ALIASES: Record<string, string[]> = {
   саморозвиток: ['саморозвиток', 'growth'],
   здоровя: ['здоровя', 'health'],
   особисте: ['гармонія', 'harmony', 'особисте'],
+  гармонія: ['гармонія', 'harmony', 'особисте'],
   відпочинок: ['хобі', 'hobby', 'відпочинок'],
+  хобі: ['хобі', 'hobby', 'відпочинок'],
   фінанси: ['фінанси', 'finance'],
   побут: ['побут', 'home'],
 };
 
 const SERVER_TO_UI_CATEGORY: Record<string, string> = {
-  навчання: 'Навчання',
-  study: 'Навчання',
-  робота: 'Робота',
-  work: 'Робота',
-  саморозвиток: 'Саморозвиток',
-  growth: 'Саморозвиток',
-  здоровя: 'Здоров’я',
-  health: 'Здоров’я',
-  гармонія: 'Особисте',
-  harmony: 'Особисте',
-  особисте: 'Особисте',
-  хобі: 'Відпочинок',
-  hobby: 'Відпочинок',
-  відпочинок: 'Відпочинок',
-  фінанси: 'Фінанси',
-  finance: 'Фінанси',
-  побут: 'Побут',
-  home: 'Побут',
+  навчання: uk.categories.study,
+  study: uk.categories.study,
+  робота: uk.categories.work,
+  work: uk.categories.work,
+  саморозвиток: uk.categories.growth,
+  growth: uk.categories.growth,
+  здоровя: uk.categories.health,
+  health: uk.categories.health,
+  гармонія: uk.categories.harmony,
+  harmony: uk.categories.harmony,
+  особисте: uk.categories.harmony,
+  хобі: uk.categories.hobby,
+  hobby: uk.categories.hobby,
+  відпочинок: uk.categories.hobby,
+  фінанси: uk.categories.finance,
+  finance: uk.categories.finance,
+  побут: uk.categories.home,
+  home: uk.categories.home,
 };
 
 function uiCategoryName(category: ApiCategory | undefined): string {
-  if (!category) return 'Інше';
+  if (!category) return uk.categories.other;
   return (
     SERVER_TO_UI_CATEGORY[normalizeCategoryKey(category.name)] ??
     SERVER_TO_UI_CATEGORY[normalizeCategoryKey(category.code)] ??
-    'Інше'
+    uk.categories.other
   );
 }
 
@@ -150,7 +153,7 @@ export function mapApiTask(
   const deadline = task.deadlineUtc ?? task.createdAtUtc;
   const date = new Date(deadline);
   if (Number.isNaN(date.getTime())) {
-    throw new Error(`Сервер повернув некоректний дедлайн завдання ${task.id}.`);
+    throw new Error(`${uk.home.errors.invalidTaskDeadline} ${task.id}.`);
   }
   const category = categories.find((item) => Number(item.id) === task.categoryId);
 
@@ -177,7 +180,7 @@ export function toTaskDetails(
     ? new Date(`${input.date}T${input.time}:00`)
     : new Date(`${input.date}T23:59:00`);
   if (Number.isNaN(dateTime.getTime())) {
-    throw new Error('Вкажіть коректні дату й час завдання.');
+    throw new Error(uk.home.errors.invalidTaskDateTime);
   }
 
   const categoryId = categoryIdForName(input.category, categories);
@@ -196,7 +199,7 @@ function readLegacyTasks(
   if (!serialized) return [];
   const parsed: unknown = JSON.parse(serialized);
   if (!Array.isArray(parsed)) {
-    throw new Error(`Локальні завдання у сховищі "${key}" мають некоректний формат.`);
+    throw new Error(`${uk.home.errors.invalidLocalTasks} «${key}» мають некоректний формат.`);
   }
   return parsed.filter(
     (item): item is ScheduledTaskInput & { id?: string; done?: boolean } =>
@@ -355,7 +358,7 @@ export async function loadScheduledTasks(
 
 function friendlyTaskError(error: unknown): unknown {
   if (error instanceof Error && /deadline must be in the future/i.test(error.message)) {
-    return new Error('Час завдання вже минув. Обери час у майбутньому.');
+    return new Error(uk.home.errors.pastTaskTime);
   }
   return error;
 }

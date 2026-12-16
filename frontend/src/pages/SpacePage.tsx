@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import './SpacePage.css';
 import logoIcon from '../assets/icons/logo.svg';
 import { authenticatedRequest } from '../services/authService';
+import { uk } from '../locales/uk';
 
 
 
@@ -77,6 +78,14 @@ const ART_FILES = import.meta.glob('../assets/images/cosmos/*', {
 const STARS_PER_CONSTELLATION = 30;
 const POINTS_PER_STAR = 5;
 
+function plural(value: number, forms: readonly [string, string, string]): string {
+  const mod10 = value % 10;
+  const mod100 = value % 100;
+  if (mod10 === 1 && mod100 !== 11) return forms[0];
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return forms[1];
+  return forms[2];
+}
+
 function artOf(categoryId: string): string | undefined {
   return Object.entries(ART_FILES).find(([path]) =>
     path.split('/').pop()?.startsWith(categoryId),
@@ -125,15 +134,15 @@ export interface Constellation {
 }
 
 export const CATEGORIES: Category[] = [
-  { id: 'health', name: "Здоров'я", color: '#B8F28E', accent: '#7CD6A0', label: '#9FD67A', pos: { x: 46.7, y: 16.5 } },
-  { id: 'study', name: 'Навчання', color: '#B596FF', accent: '#E0C8FF', label: '#8A90E7', pos: { x: 59.5, y: 25 } },
-  { id: 'work', name: 'Робота', color: '#FF9A7A', accent: '#FFC98A', label: '#D16B66', pos: { x: 67.5, y: 46.5 } },
-  { id: 'growth', name: 'Саморозвиток', color: '#FF8FD0', accent: '#FFB070', label: '#D27DD5', pos: { x: 64.9, y: 69 } },
-  { id: 'relations', name: 'Стосунки', color: '#FF9AD8', accent: '#C78CFF', label: '#E58AD8', pos: { x: 51.4, y: 79.5 } },
-  { id: 'finance', name: 'Фінанси', color: '#FFB070', accent: '#FF8A70', label: '#E0805A', pos: { x: 39.3, y: 78 } },
-  { id: 'home', name: 'Побут', color: '#E8F7B0', accent: '#7FE0B0', label: '#B9DC8C', pos: { x: 31.4, y: 57.5 } },
-  { id: 'hobby', name: 'Хобі', color: '#A8A0FF', accent: '#E0C8FF', label: '#8A90E7', pos: { x: 35.7, y: 30 } },
-  { id: 'harmony', name: 'Гармонія', color: '#8FD8FF', accent: '#C8ECFF', label: '#6CC8F2', pos: { x: 49.6, y: 50 } },
+  { id: 'health', name: uk.categories.health, color: '#B8F28E', accent: '#7CD6A0', label: '#9FD67A', pos: { x: 46.7, y: 16.5 } },
+  { id: 'study', name: uk.categories.study, color: '#B596FF', accent: '#E0C8FF', label: '#8A90E7', pos: { x: 59.5, y: 25 } },
+  { id: 'work', name: uk.categories.work, color: '#FF9A7A', accent: '#FFC98A', label: '#D16B66', pos: { x: 67.5, y: 46.5 } },
+  { id: 'growth', name: uk.categories.growth, color: '#FF8FD0', accent: '#FFB070', label: '#D27DD5', pos: { x: 64.9, y: 69 } },
+  { id: 'relations', name: uk.categories.relations, color: '#FF9AD8', accent: '#C78CFF', label: '#E58AD8', pos: { x: 51.4, y: 79.5 } },
+  { id: 'finance', name: uk.categories.finance, color: '#FFB070', accent: '#FF8A70', label: '#E0805A', pos: { x: 39.3, y: 78 } },
+  { id: 'home', name: uk.categories.home, color: '#E8F7B0', accent: '#7FE0B0', label: '#B9DC8C', pos: { x: 31.4, y: 57.5 } },
+  { id: 'hobby', name: uk.categories.hobby, color: '#A8A0FF', accent: '#E0C8FF', label: '#8A90E7', pos: { x: 35.7, y: 30 } },
+  { id: 'harmony', name: uk.categories.harmony, color: '#8FD8FF', accent: '#C8ECFF', label: '#6CC8F2', pos: { x: 49.6, y: 50 } },
 ];
 
 interface ArtLayout {
@@ -546,13 +555,13 @@ interface CosmosProps {
 
 
 const NAV_ITEMS: { id: NavId; label: string; icon: IconName }[] = [
-  { id: 'home', label: 'Головна', icon: 'home' },
-  { id: 'goals', label: 'Цілі', icon: 'goals' },
-  { id: 'planner', label: 'Планувальник', icon: 'planner' },
-  { id: 'habits', label: 'Звички', icon: 'habits' },
-  { id: 'focus', label: 'Фокус', icon: 'focus' },
-  { id: 'space', label: 'Космос', icon: 'space' },
-  { id: 'statistics', label: 'Статистика', icon: 'statistics' },
+  { id: 'home', label: uk.navigation.home, icon: 'home' },
+  { id: 'goals', label: uk.navigation.goals, icon: 'goals' },
+  { id: 'planner', label: uk.navigation.planner, icon: 'planner' },
+  { id: 'habits', label: uk.navigation.habits, icon: 'habits' },
+  { id: 'focus', label: uk.navigation.focus, icon: 'focus' },
+  { id: 'space', label: uk.navigation.space, icon: 'space' },
+  { id: 'statistics', label: uk.navigation.statistics, icon: 'statistics' },
 ];
 
 const EMPTY: CosmosSnapshot = { items: [], spheres: CATEGORIES.length, litStarsTotal: 0, completedCount: 0 };
@@ -629,7 +638,7 @@ function ConstellationArt({
     <div
       className={`cs-art${complete ? ' is-complete' : ''}`}
       role="img"
-      aria-label={`Сузір'я ${c.name}`}
+      aria-label={`${uk.cosmos.constellationTitle} ${c.name}`}
       style={{
         ['--c' as string]: cat.color,
         ['--a' as string]: cat.accent,
@@ -744,18 +753,18 @@ function StatusBadge({ status }: { status: ConstellationStatus }) {
   if (status === 'completed')
     return (
       <span className="cs-badge is-completed">
-        <IconCheckCircle size={14} /> Завершено
+        <IconCheckCircle size={14} /> {uk.goals.completedStatus}
       </span>
     );
   if (status === 'locked')
     return (
       <span className="cs-badge is-locked">
-        <IconLock /> Заблоковано
+        <IconLock /> {uk.cosmos.locked}
       </span>
     );
   return (
     <span className="cs-badge is-active">
-      <span className="cs-badge-dot" /> У розвитку
+      <span className="cs-badge-dot" /> {uk.cosmos.developing}
     </span>
   );
 }
@@ -800,7 +809,7 @@ export default function SpacePage({ onNavigate }: CosmosProps) {
       </header>
 
       <div className="cosmos-shell">
-        <aside className="cosmos-sidebar" aria-label="Головне меню">
+        <aside className="cosmos-sidebar" aria-label={uk.navigation.mainMenu}>
           <nav className="cosmos-nav">
             {NAV_ITEMS.map((item) => (
               <button
@@ -820,7 +829,7 @@ export default function SpacePage({ onNavigate }: CosmosProps) {
           </nav>
           <button type="button" className="cosmos-nav-item cosmos-profile" onClick={() => onNavigate?.('profile')}>
             <Icon name="user" className="cosmos-nav-icon" />
-            <span>Профіль</span>
+            <span>{uk.navigation.profile}</span>
           </button>
         </aside>
 
@@ -905,13 +914,13 @@ function MapView({
       <div className="cosmos-top">
         <div className="cosmos-title">
           <h1>
-            Мій космос
+            {uk.cosmos.title}
             <svg className="cosmos-title-spark" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M10 2l1.6 5.4L17 9l-5.4 1.6L10 16l-1.6-5.4L3 9l5.4-1.6z" fill="#C9A7FF" />
               <path d="M19 12l.9 2.6 2.6.9-2.6.9L19 19l-.9-2.6-2.6-.9 2.6-.9z" fill="#E8D7FF" />
             </svg>
           </h1>
-          <p>Карта сузір’їв</p>
+          <p>{uk.cosmos.constellationMap}</p>
         </div>
 
         <div className="cosmos-stats">
@@ -919,21 +928,21 @@ function MapView({
             <span className="cosmos-stat-icon is-violet"><IconGrid /></span>
             <span>
               <strong>{snap.spheres}</strong>
-              <small>Сфер життя</small>
+              <small>{uk.cosmos.lifeSpheres}</small>
             </span>
           </div>
           <div className="cosmos-stat">
             <span className="cosmos-stat-icon is-yellow"><IconSpark /></span>
             <span>
               <strong>{snap.litStarsTotal}</strong>
-              <small>Запалених зірок</small>
+              <small>{uk.cosmos.litStars}</small>
             </span>
           </div>
           <div className="cosmos-stat">
             <span className="cosmos-stat-icon is-green"><IconCheckCircle /></span>
             <span>
               <strong>{snap.completedCount}</strong>
-              <small>Завершених сузір’їв</small>
+              <small>{uk.cosmos.completedConstellations}</small>
             </span>
           </div>
         </div>
@@ -968,14 +977,14 @@ function MapView({
                   className="cosmos-node"
                   style={{ left: m.x * k, top: m.y * k, width: A, height: A + (100 + LABEL_SHIFT) * k, ['--label' as string]: cat.label }}
                   onClick={() => onOpen(current.id)}
-                  aria-label={`Сузір'я ${cat.name}`}
+                  aria-label={`${uk.cosmos.constellationTitle} ${cat.name}`}
                 >
                   <span className="cosmos-node-art" style={{ width: A, height: A }}>
                     <ConstellationArt c={current} cat={cat} litStars={p?.litStars ?? 0} />
                   </span>
                   <span className="cosmos-node-name" style={{ top: (m.ny - m.y + LABEL_SHIFT) * k, fontSize: 15 * k }}>{cat.name}</span>
                   <span className={`cosmos-node-meta${done ? ' is-done' : ''}`} style={{ top: (m.my - m.y + LABEL_SHIFT) * k, fontSize: 12 * k }}>
-                    {done ? `Завершено · ${STARS_PER_CONSTELLATION}/${STARS_PER_CONSTELLATION}` : `${p?.litStars ?? 0} / ${STARS_PER_CONSTELLATION} зірок`}
+                    {done ? `${uk.cosmos.completed} · ${STARS_PER_CONSTELLATION}/${STARS_PER_CONSTELLATION}` : `${p?.litStars ?? 0} / ${STARS_PER_CONSTELLATION} ${uk.cosmos.starsUnit}`}
                   </span>
                 </button>
               );
@@ -1007,14 +1016,14 @@ function Detail({
   const percent = Math.round((xp / MAX_XP) * 100);
   const toNext = POINTS_PER_STAR - (xp % POINTS_PER_STAR);
 
-  const nextText = status === 'completed' ? '—' : status === 'locked' ? 'після відкриття' : `ще ${toNext} балів`;
+  const nextText = status === 'completed' ? '—' : status === 'locked' ? uk.cosmos.afterUnlock : `${uk.cosmos.pointsRemaining} ${toNext} ${plural(toNext, uk.cosmos.pointCount)}`;
 
   const info =
     status === 'completed'
-      ? { icon: <IconCheckCircle size={18} />, title: 'Сузір’я завершено!', text: 'Усі 30 зірок запалені. Твої досягнення стали частиною персонального космосу.' }
+      ? { icon: <IconCheckCircle size={18} />, title: uk.cosmos.constellationCompletedTitle, text: uk.cosmos.completedDescription }
       : status === 'locked'
-        ? { icon: <IconLock size={18} />, title: 'Як відкрити сузір’я?', text: `Заверши попереднє сузір’я категорії «${cat.name}», щоб відкрити це.` }
-        : { icon: <IconBulb />, title: 'Як розвивати сузір’я?', text: `Виконуй завдання, звички та цілі категорії «${cat.name}».` };
+        ? { icon: <IconLock size={18} />, title: uk.cosmos.unlockTitle, text: `${uk.cosmos.completePrevious} «${cat.name}», ${uk.cosmos.unlockSuffix}` }
+        : { icon: <IconBulb />, title: uk.cosmos.developTitle, text: `${uk.cosmos.completeActivities} «${cat.name}».` };
 
   return (
     <div className="cosmos-detail">
@@ -1022,13 +1031,13 @@ function Detail({
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M19 12H5M12 19l-7-7 7-7" />
         </svg>
-        <span className="cosmos-crumb-link">Мій космос</span>
+        <span className="cosmos-crumb-link">{uk.cosmos.title}</span>
         <span className="cosmos-crumb-sep">/</span>
         <span className="cosmos-crumb-now">{cat.name}</span>
       </button>
 
       <div className="cosmos-detail-head">
-        <h1>Сузір’я {cat.name}</h1>
+        <h1>{uk.cosmos.constellationTitle} {cat.name}</h1>
         <StatusBadge status={status} />
       </div>
 
@@ -1041,26 +1050,26 @@ function Detail({
         <div className="cosmos-side">
           <div className={`cosmos-card cosmos-progress is-${status}`}>
             <div className="cosmos-progress-row">
-              <h3>Прогрес сузір’я</h3>
+              <h3>{uk.cosmos.progress}</h3>
               <span className="cosmos-percent">{status === 'completed' ? 100 : percent}%</span>
             </div>
             <div className="cosmos-track" role="progressbar" aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
               <div className="cosmos-fill" style={{ width: `${status === 'completed' ? 100 : percent}%` }} />
             </div>
-            <p>{status === 'completed' ? STARS_PER_CONSTELLATION : lit} / {STARS_PER_CONSTELLATION} зірок запалено</p>
+            <p>{status === 'completed' ? STARS_PER_CONSTELLATION : lit} / {STARS_PER_CONSTELLATION} {uk.cosmos.starsLit}</p>
           </div>
 
           <div className="cosmos-pair">
             <div className="cosmos-card cosmos-mini">
               <span className="cosmos-mini-icon is-yellow"><IconBolt /></span>
-              <small>Накопичено балів</small>
+              <small>{uk.cosmos.pointsCollected}</small>
               <strong>{status === 'completed' ? MAX_XP : xp} XP</strong>
             </div>
             <div className={`cosmos-card cosmos-mini${status === 'completed' ? ' is-done' : ''}`}>
               <span className={`cosmos-mini-icon ${status === 'completed' ? 'is-green' : 'is-violet'}`}>
                 {status === 'completed' ? <IconCheckCircle size={18} /> : <IconStar />}
               </span>
-              <small>Наступна зірка</small>
+              <small>{uk.cosmos.nextStar}</small>
               <strong className={status === 'locked' ? 'is-muted' : ''}>{nextText}</strong>
             </div>
           </div>
@@ -1091,18 +1100,18 @@ function DevPanel({ previewLocked, setPreviewLocked }: { previewLocked: boolean;
 
   return (
     <div className="cosmos-dev">
-      <b>Тест космосу (цілі / фокус)</b>
+      <b>{uk.cosmos.testPanel}</b>
       <select value={cat} onChange={(e) => setCat(e.target.value)}>
         {CATEGORIES.map((c) => (
           <option key={c.id} value={c.id}>{c.name}</option>
         ))}
       </select>
-      <button onClick={() => add('goal')}>Ціль +10</button>
-      <button onClick={() => add('focus', 25)}>Фокус 25хв +1</button>
-      <button onClick={() => add('focus', 10)}>Фокус 10хв</button>
-      <button onClick={() => { for (let i = 0; i < 15; i++) void add('goal'); }}>+150 (завершити)</button>
-      <label><input type="checkbox" checked={previewLocked} onChange={(e) => setPreviewLocked(e.target.checked)} /> макет «Заблоковано»</label>
-      <button onClick={() => void cosmosApi.reset()}>Скинути</button>
+      <button onClick={() => add('goal')}>{uk.cosmos.testGoal}</button>
+      <button onClick={() => add('focus', 25)}>{uk.cosmos.testFocus25}</button>
+      <button onClick={() => add('focus', 10)}>{uk.cosmos.testFocus10}</button>
+      <button onClick={() => { for (let i = 0; i < 15; i++) void add('goal'); }}>{uk.cosmos.completeTest}</button>
+      <label><input type="checkbox" checked={previewLocked} onChange={(e) => setPreviewLocked(e.target.checked)} /> {uk.cosmos.lockedPreview}</label>
+      <button onClick={() => void cosmosApi.reset()}>{uk.cosmos.reset}</button>
       <span>{msg}</span>
     </div>
   );
