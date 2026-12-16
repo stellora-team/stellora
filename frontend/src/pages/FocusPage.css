@@ -1571,3 +1571,26 @@
     transition: none;
   }
 }
+.focus-load-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 18px;
+  padding: 14px 18px;
+  color: #f0e5ff;
+  background: rgba(99, 57, 147, 0.18);
+  border: 1px solid rgba(185, 143, 239, 0.38);
+  border-radius: 14px;
+}
+
+.focus-load-error button {
+  flex: 0 0 auto;
+  padding: 8px 13px;
+  color: #fff;
+  background: rgba(148, 97, 204, 0.35);
+  border: 1px solid rgba(208, 175, 244, 0.4);
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+}

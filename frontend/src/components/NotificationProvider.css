@@ -1,0 +1,57 @@
+.stellora-toast {
+  position: fixed;
+  z-index: 1000;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(440px, calc(100vw - 32px));
+  padding: 14px 16px;
+  color: #f7efff;
+  background:
+    radial-gradient(ellipse at 100% 0, rgba(164, 97, 255, 0.22), transparent 58%),
+    #17112d;
+  border: 1px solid rgba(182, 137, 255, 0.5);
+  border-radius: 14px;
+  box-shadow: 0 16px 48px rgba(5, 2, 20, 0.5), 0 0 24px rgba(146, 92, 255, 0.14);
+  font: 500 14px/1.5 Inter, Arial, sans-serif;
+}
+
+.stellora-toast-icon {
+  display: grid;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  color: #ffd9a6;
+  background: rgba(235, 143, 87, 0.2);
+  border: 1px solid rgba(255, 199, 144, 0.45);
+  border-radius: 50%;
+  font-weight: 700;
+}
+
+.stellora-toast p {
+  flex: 1;
+}
+
+.stellora-toast button {
+  padding: 0 2px;
+  color: #d3c4e7;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.stellora-toast button:hover {
+  color: #fff;
+}
+
+@media (max-width: 600px) {
+  .stellora-toast {
+    right: 16px;
+    bottom: 16px;
+  }
+}

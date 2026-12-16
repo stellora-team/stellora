@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useNotifications } from '../components/useNotifications';
 import './FocusPage.css';
 import logoIcon from '../assets/icons/logo.svg';
 import { authenticatedRequest } from '../services/authService';
@@ -566,6 +567,7 @@ function tint(sphere: string | null): string {
 }
 
 export default function FocusPage({ onNavigate }: FocusProps) {
+  const { notifyError } = useNotifications();
   const initial = useMemo(() => readActiveFocus(), []);
   const [tab, setTab] = useState<Tab>('timer');
   const [phase, setPhase] = useState<Phase>(initial ? (initial.pausedAt ? 'paused' : 'running') : 'idle');
@@ -577,6 +579,7 @@ export default function FocusPage({ onNavigate }: FocusProps) {
   const [session, setSession] = useState<ActiveSession | null>(initial);
   const [now, setNow] = useState(() => Date.now());
   const [history, setHistory] = useState<SessionRecord[]>([]);
+  const [targetsError, setTargetsError] = useState('');
   const [done, setDone] = useState<CompletedInfo | null>(null);
 
   const finishing = useRef(false);
@@ -612,6 +615,7 @@ export default function FocusPage({ onNavigate }: FocusProps) {
         goals: rawGoals.map((i) => toTarget(i, 'goal', cats)),
       };
       setTargets(next);
+      setTargetsError('');
       if (!readActiveFocus()) {
         setTarget((cur) => {
           const all = [...next.tasks, ...next.goals];
@@ -619,8 +623,10 @@ export default function FocusPage({ onNavigate }: FocusProps) {
           return next.tasks[0] ?? next.goals[0] ?? NONE_TARGET;
         });
       }
-    } catch {
-      return;
+    } catch (error) {
+      setTargetsError(
+        error instanceof Error ? error.message : 'Не вдалося завантажити завдання та цілі.',
+      );
     }
   }, []);
 
@@ -687,12 +693,14 @@ export default function FocusPage({ onNavigate }: FocusProps) {
           setDone({ record, progress });
           setPhase('completed');
         }
+      } catch (error) {
+        notifyError(error instanceof Error ? error.message : 'Не вдалося завершити фокус-сесію.');
       } finally {
         finishing.current = false;
       }
       void refreshHistory();
     },
-    [refreshHistory],
+    [notifyError, refreshHistory],
   );
 
   useEffect(() => {
@@ -825,6 +833,15 @@ export default function FocusPage({ onNavigate }: FocusProps) {
               </button>
             </div>
           </div>
+
+          {targetsError && (
+            <div className="focus-load-error" role="alert">
+              <span>{targetsError}</span>
+              <button type="button" onClick={() => void refreshTargets()}>
+                Спробувати ще раз
+              </button>
+            </div>
+          )}
 
           {tab === 'timer' ? (
             <div className="focus-grid">
