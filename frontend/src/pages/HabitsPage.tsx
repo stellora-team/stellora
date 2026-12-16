@@ -7,6 +7,7 @@ import {
   type MouseEvent,
 } from 'react';
 import logoIcon from '../assets/icons/logo.svg';
+import { useNotifications } from '../components/useNotifications';
 import {
   createHabit,
   deleteHabit,
@@ -216,6 +217,7 @@ export default function HabitsPage({
   onAddHabit,
   onEditHabit,
 }: HabitsPageProps) {
+  const { notifyError } = useNotifications();
   const [habits, setHabits] = useState<ApiHabit[]>([]);
   const [todayCompletedIds, setTodayCompletedIds] = useState<Set<string>>(new Set());
   const [today, setToday] = useState(() => toISO(new Date()));
@@ -225,6 +227,8 @@ export default function HabitsPage({
   const [historyLoading, setHistoryLoading] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [historyLoadFailed, setHistoryLoadFailed] = useState(false);
   const [modalMode, setModalMode] = useState<HabitModalMode | null>(null);
   const [editingHabit, setEditingHabit] = useState<ApiHabit | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
@@ -236,6 +240,7 @@ export default function HabitsPage({
     try {
       const data = await loadHomeData();
       setHabits(data.habits);
+      setLoadFailed(false);
       setDefaultCategoryId((current) => current || data.categories[0]?.id || '');
       setTodayCompletedIds(
         new Set(
@@ -247,6 +252,7 @@ export default function HabitsPage({
       setToday(data.dashboard.today);
       setSelectedId((current) => current || data.habits[0]?.id || '');
     } catch (requestError) {
+      setLoadFailed(true);
       setError(requestError instanceof Error ? requestError.message : 'Не вдалося завантажити звички.');
     } finally {
       setLoading(false);
@@ -264,8 +270,10 @@ export default function HabitsPage({
     setError('');
     try {
       setHistory(await getHabitHistory(habitId));
+      setHistoryLoadFailed(false);
     } catch (requestError) {
       setHistory([]);
+      setHistoryLoadFailed(true);
       setError(requestError instanceof Error ? requestError.message : 'Не вдалося завантажити історію звички.');
     } finally {
       setHistoryLoading(false);
@@ -317,6 +325,7 @@ export default function HabitsPage({
       }
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Не вдалося оновити виконання звички.');
+      notifyError(requestError instanceof Error ? requestError.message : 'Не вдалося оновити виконання звички.');
     } finally {
       setBusyId('');
     }
@@ -356,6 +365,9 @@ export default function HabitsPage({
       setSelectedId(savedHabit.id);
       setModalMode(null);
       setEditingHabit(null);
+    } catch (requestError) {
+      notifyError(requestError instanceof Error ? requestError.message : 'Не вдалося зберегти звичку.');
+      throw requestError;
     } finally {
       setModalBusy(false);
     }
@@ -372,6 +384,9 @@ export default function HabitsPage({
       await loadHabits();
       setModalMode(null);
       setEditingHabit(null);
+    } catch (requestError) {
+      notifyError(requestError instanceof Error ? requestError.message : 'Не вдалося видалити звичку.');
+      throw requestError;
     } finally {
       setModalBusy(false);
     }
@@ -405,7 +420,19 @@ export default function HabitsPage({
             <button type="button" className="habits-back secondary" onClick={onBack}>Повернутися</button>
           </div>
         </div>
-        {error && <div className="habits-error" role="alert"><span>{error}</span><button type="button" onClick={() => void loadHabits()}>Спробувати ще раз</button></div>}
+        {error && (
+          <div className="habits-error" role="alert">
+            <span>{error}</span>
+            {(loadFailed || historyLoadFailed) && (
+              <button
+                type="button"
+                onClick={() => void (loadFailed ? loadHabits() : loadHistory(selectedId))}
+              >
+                Спробувати ще раз
+              </button>
+            )}
+          </div>
+        )}
         {loading ? (
           <div className="habits-empty" role="status">Завантажуємо звички…</div>
         ) : habits.length === 0 ? (

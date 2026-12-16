@@ -4,6 +4,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useNotifications } from '../components/useNotifications';
 import { ApiError, authenticatedRequest } from '../services/authService';
 import './DiaryPage.css';
 import logoIcon from '../assets/icons/logo.svg';
@@ -590,6 +591,7 @@ const NAV_ITEMS: { id: NavId; label: string; icon: IconName }[] = [
 ];
 
 export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
+  const { notifyError } = useNotifications();
   const [tab, setTab] = useState<Tab>('notes');
 
   const [notes, setNotes] = useState<NoteResponse[]>([]);
@@ -803,6 +805,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
       }
     } catch (error) {
       reportError(error);
+      notifyError(errorMessage(error, SAVE_ERROR));
       setFormError(errorMessage(error, SAVE_ERROR));
       setSaveFailed(true);
     } finally {
@@ -827,7 +830,9 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
       setConfirmingDelete(false);
     } catch (error) {
       reportError(error);
-      setDeleteError(errorMessage(error, 'Не вдалося видалити нотатку. Спробуйте ще раз.'));
+      const message = errorMessage(error, 'Не вдалося видалити нотатку. Спробуйте ще раз.');
+      notifyError(message);
+      setDeleteError(message);
     } finally {
       setDeleting(false);
     }
@@ -849,11 +854,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
       });
     } catch (error) {
       reportError(error);
-      setToast({
-        type: 'error',
-        title: 'Не вдалося зберегти настрій',
-        text: moodErrorText(error),
-      });
+      notifyError(moodErrorText(error));
     } finally {
       setMoodBusy(false);
     }

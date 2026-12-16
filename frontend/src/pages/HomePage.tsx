@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactNode } from 'react';
+import { useNotifications } from '../components/useNotifications';
 import logoIcon from '../assets/icons/logo.svg';
 import spaceImage from '../assets/images/space.png';
 import {
@@ -747,6 +748,7 @@ export default function HomePage({
   onLogout,
   onNavigate,
 }: HomePageProps) {
+  const { notifyError } = useNotifications();
   const stored = useMemo(() => readStoredUser(), []);
   const [serverName, setServerName] = useState(userName || '');
   const displayName = userName || serverName || stored.name || 'друже';
@@ -764,6 +766,7 @@ export default function HomePage({
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [homeLoading, setHomeLoading] = useState(true);
   const [homeError, setHomeError] = useState('');
+  const [homeLoadFailed, setHomeLoadFailed] = useState(false);
   const [habitActionId, setHabitActionId] = useState('');
   const [moodSaving, setMoodSaving] = useState(false);
   const [moods, setMoods] = useStoredState<Record<string, MoodKey>>(
@@ -777,6 +780,7 @@ export default function HomePage({
     setHomeError('');
     try {
       const data = await loadHomeData(scope, true);
+      setHomeLoadFailed(false);
       setTasks(data.tasks.map(toHomeTask));
       const completedToday = new Set(
         data.dashboard.habits.items
@@ -808,6 +812,7 @@ export default function HomePage({
         data.moodScore === null ? null : MOOD_SCORE_KEYS[data.moodScore] ?? null,
       );
     } catch (error) {
+      setHomeLoadFailed(true);
       setHomeError(
         error instanceof Error
           ? error.message
@@ -859,7 +864,9 @@ export default function HomePage({
       setModal(null);
       return null;
     } catch (error) {
-      return error instanceof Error ? error.message : 'Не вдалося створити завдання.';
+      const message = error instanceof Error ? error.message : 'Не вдалося створити завдання.';
+      notifyError(message);
+      return message;
     }
   }
   async function toggleTask(id: string) {
@@ -874,6 +881,7 @@ export default function HomePage({
       setHomeError(
         error instanceof Error ? error.message : 'Не вдалося оновити завдання.',
       );
+      notifyError(error instanceof Error ? error.message : 'Не вдалося оновити завдання.');
     }
   }
   async function deleteTask(id: string) {
@@ -885,6 +893,7 @@ export default function HomePage({
       setHomeError(
         error instanceof Error ? error.message : 'Не вдалося видалити завдання.',
       );
+      notifyError(error instanceof Error ? error.message : 'Не вдалося видалити завдання.');
     }
   }
 
@@ -924,6 +933,7 @@ export default function HomePage({
       setHomeError(
         error instanceof Error ? error.message : 'Не вдалося створити звичку.',
       );
+      notifyError(error instanceof Error ? error.message : 'Не вдалося створити звичку.');
     } finally {
       setHabitActionId('');
     }
@@ -946,6 +956,11 @@ export default function HomePage({
           ? error.message
           : 'Не вдалося оновити виконання звички.',
       );
+      notifyError(
+        error instanceof Error
+          ? error.message
+          : 'Не вдалося оновити виконання звички.',
+      );
     } finally {
       setHabitActionId('');
     }
@@ -961,6 +976,7 @@ export default function HomePage({
       setHomeError(
         error instanceof Error ? error.message : 'Не вдалося видалити звичку.',
       );
+      notifyError(error instanceof Error ? error.message : 'Не вдалося видалити звичку.');
     } finally {
       setHabitActionId('');
     }
@@ -1075,6 +1091,7 @@ export default function HomePage({
       setHomeError(
         error instanceof Error ? error.message : 'Не вдалося зберегти настрій.',
       );
+      notifyError(error instanceof Error ? error.message : 'Не вдалося зберегти настрій.');
     } finally {
       setMoodSaving(false);
     }
@@ -1141,9 +1158,11 @@ export default function HomePage({
           {homeError && (
             <div className="home-api-error" role="alert">
               <span>{homeError}</span>
-              <button type="button" onClick={() => void refreshHomeData()}>
-                Спробувати ще раз
-              </button>
+              {homeLoadFailed && (
+                <button type="button" onClick={() => void refreshHomeData()}>
+                  Спробувати ще раз
+                </button>
+              )}
             </div>
           )}
 

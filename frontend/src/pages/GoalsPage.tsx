@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactNode } from 'react';
+import { useNotifications } from '../components/useNotifications';
 import logoIcon from '../assets/icons/logo.svg';
 import { authenticatedRequest } from '../services/authService';
 import {
@@ -89,12 +90,6 @@ type CategoryStyle = {
 type CategoryBadgeStyle = CSSProperties & {
   '--category-color': string;
   '--category-background': string;
-};
-
-type GoalsErrorToast = {
-  title: string;
-  message: string;
-  detail?: string;
 };
 
 type CategoryLoadState = 'loading' | 'ready' | 'error';
@@ -1174,12 +1169,12 @@ function GoalDetails({
 }
 
 export default function GoalsPage({ onNavigate }: GoalsPageProps) {
+  const { notifyError } = useNotifications();
   const [goals, setGoals] = useState<ApiGoal[]>([]);
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [errorToast, setErrorToast] = useState<GoalsErrorToast | null>(null);
   const [statusFilter, setStatusFilter] = useState<GoalStatus | 'all'>('all');
   const [openMenuId, setOpenMenuId] = useState('');
   const [editor, setEditor] = useState<GoalEditorState | null>(null);
@@ -1190,7 +1185,6 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
 
   const loadGoals = useCallback(async () => {
     setLoading(true);
-    setErrorToast(null);
     try {
       const [goalPage, categoryList] = await Promise.all([
         fetchAllGoals({ pageSize: 100 }),
@@ -1202,14 +1196,8 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
         [...categoryList].sort((a, b) => a.sortOrder - b.sortOrder),
       );
       setLoaded(true);
-    } catch (requestError) {
-      setErrorToast({
-        title: 'Помилка завантаження',
-        message: 'Не вдалося завантажити цілі. Спробуйте ще раз.',
-        ...(requestError instanceof Error && requestError.message
-          ? { detail: requestError.message }
-          : {}),
-      });
+    } catch {
+      setLoaded(false);
     } finally {
       setLoading(false);
     }
@@ -1239,29 +1227,24 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
       : 'error';
 
   function showSaveError(requestError?: unknown) {
-    setErrorToast({
-      title: 'Помилка збереження',
-      message: 'Некоректний дедлайн або незаповнена назва',
-      ...(requestError instanceof Error && requestError.message
-        ? { detail: requestError.message }
-        : {}),
-    });
+    notifyError(
+      requestError instanceof Error
+        ? requestError.message
+        : 'Не вдалося зберегти ціль. Перевірте введені дані.',
+    );
   }
 
   function showDeleteError(requestError: unknown) {
-    setErrorToast({
-      title: 'Помилка видалення',
-      message: 'Не вдалося видалити ціль. Спробуйте ще раз.',
-      ...(requestError instanceof Error && requestError.message
-        ? { detail: requestError.message }
-        : {}),
-    });
+    notifyError(
+      requestError instanceof Error
+        ? requestError.message
+        : 'Не вдалося видалити ціль. Спробуйте ще раз.',
+    );
   }
 
   async function saveGoal(details: CreateGoalDetails) {
     if (savingGoal || !editor) return;
     setSavingGoal(true);
-    setErrorToast(null);
     try {
       if (editor.mode === 'edit') {
         const updatedGoal = await updateGoal(editor.goal.id, details);
@@ -1283,7 +1266,6 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
   async function confirmDeleteGoal() {
     if (!deleteTarget || deletingGoal) return;
     setDeletingGoal(true);
-    setErrorToast(null);
     try {
       await deleteGoal(deleteTarget.id);
       const deletedId = deleteTarget.id;
@@ -1617,23 +1599,6 @@ export default function GoalsPage({ onNavigate }: GoalsPageProps) {
         />
       )}
 
-      {errorToast && (
-        <div className="goals-error-toast" role="alert">
-          <Icon name="warning" className="goals-error-icon" />
-          <div>
-            <strong>{errorToast.title}</strong>
-            <p>{errorToast.message}</p>
-            {errorToast.detail && <small>{errorToast.detail}</small>}
-          </div>
-          <button
-            type="button"
-            aria-label="Закрити повідомлення"
-            onClick={() => setErrorToast(null)}
-          >
-            <Icon name="close" />
-          </button>
-        </div>
-      )}
     </div>
   );
 }
