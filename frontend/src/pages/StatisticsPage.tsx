@@ -26,9 +26,14 @@ import { uk } from '../locales/uk';
 
 export type NavigationDestination =
   | 'home'
+  | 'goals'
+  | 'planner'
+  | 'habits'
+  | 'focus'
+  | 'space'
   | 'profile'
   | 'statistics'
-  | 'space';
+  | 'diary';
 
 type StatisticsPageProps = {
   userName: string;
@@ -279,13 +284,7 @@ export default function StatisticsPage({ userName, userId, onBack, onNavigate }:
       onBack();
       return;
     }
-    if (
-      destination === 'profile' ||
-      destination === 'statistics' ||
-      destination === 'space'
-    ) {
-      onNavigate?.(destination);
-    }
+    onNavigate?.(destination);
   }
 
   const isLoading = loadState.status === 'loading';

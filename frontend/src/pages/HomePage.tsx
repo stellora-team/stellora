@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactNode } from 'react';
+import { useNotifications } from '../components/useNotifications';
 import logoIcon from '../assets/icons/logo.svg';
 import spaceImage from '../assets/images/space.png';
 import {
@@ -740,6 +741,7 @@ export default function HomePage({
   onLogout,
   onNavigate,
 }: HomePageProps) {
+  const { notifyError } = useNotifications();
   const stored = useMemo(() => readStoredUser(), []);
   const [serverName, setServerName] = useState(userName || '');
   const displayName = userName || serverName || stored.name || uk.home.friend;
@@ -757,6 +759,7 @@ export default function HomePage({
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [homeLoading, setHomeLoading] = useState(true);
   const [homeError, setHomeError] = useState('');
+  const [homeLoadFailed, setHomeLoadFailed] = useState(false);
   const [habitActionId, setHabitActionId] = useState('');
   const [moodSaving, setMoodSaving] = useState(false);
   const [moods, setMoods] = useStoredState<Record<string, MoodKey>>(
@@ -770,6 +773,7 @@ export default function HomePage({
     setHomeError('');
     try {
       const data = await loadHomeData(scope, true);
+      setHomeLoadFailed(false);
       setTasks(data.tasks.map(toHomeTask));
       const completedToday = new Set(
         data.dashboard.habits.items
@@ -801,6 +805,7 @@ export default function HomePage({
         data.moodScore === null ? null : MOOD_SCORE_KEYS[data.moodScore] ?? null,
       );
     } catch (error) {
+      setHomeLoadFailed(true);
       setHomeError(
         error instanceof Error
           ? error.message
@@ -852,7 +857,9 @@ export default function HomePage({
       setModal(null);
       return null;
     } catch (error) {
-      return error instanceof Error ? error.message : uk.home.errors.createTask;
+      const message = error instanceof Error ? error.message : uk.home.errors.createTask;
+      notifyError(message);
+      return message;
     }
   }
   async function toggleTask(id: string) {
@@ -867,6 +874,7 @@ export default function HomePage({
       setHomeError(
         error instanceof Error ? error.message : uk.home.errors.updateTask,
       );
+      notifyError(error instanceof Error ? error.message : uk.home.errors.updateTask);
     }
   }
   async function deleteTask(id: string) {
@@ -878,6 +886,7 @@ export default function HomePage({
       setHomeError(
         error instanceof Error ? error.message : uk.home.errors.deleteTask,
       );
+      notifyError(error instanceof Error ? error.message : uk.home.errors.deleteTask);
     }
   }
 
@@ -917,6 +926,7 @@ export default function HomePage({
       setHomeError(
         error instanceof Error ? error.message : uk.home.errors.createHabit,
       );
+      notifyError(error instanceof Error ? error.message : uk.home.errors.createHabit);
     } finally {
       setHabitActionId('');
     }
@@ -939,6 +949,11 @@ export default function HomePage({
           ? error.message
           : uk.home.errors.updateHabit,
       );
+      notifyError(
+        error instanceof Error
+          ? error.message
+          : uk.home.errors.updateHabit,
+      );
     } finally {
       setHabitActionId('');
     }
@@ -954,6 +969,7 @@ export default function HomePage({
       setHomeError(
         error instanceof Error ? error.message : uk.home.errors.deleteHabit,
       );
+      notifyError(error instanceof Error ? error.message : uk.home.errors.deleteHabit);
     } finally {
       setHabitActionId('');
     }
@@ -1068,6 +1084,7 @@ export default function HomePage({
       setHomeError(
         error instanceof Error ? error.message : uk.home.errors.saveMood,
       );
+      notifyError(error instanceof Error ? error.message : uk.home.errors.saveMood);
     } finally {
       setMoodSaving(false);
     }
@@ -1134,9 +1151,11 @@ export default function HomePage({
           {homeError && (
             <div className="home-api-error" role="alert">
               <span>{homeError}</span>
-              <button type="button" onClick={() => void refreshHomeData()}>
-                {uk.actions.retry}
-              </button>
+              {homeLoadFailed && (
+                <button type="button" onClick={() => void refreshHomeData()}>
+                  {uk.actions.retry}
+                </button>
+              )}
             </div>
           )}
 

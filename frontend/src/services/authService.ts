@@ -46,6 +46,7 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ?? 'https://stellora-api.duckdns.org'
 ).replace(/\/+$/, '');
 const SESSION_KEY = 'stellora_auth_session';
+export const SESSION_EXPIRED_EVENT = 'stellora:session-expired';
 
 export class ApiError extends Error {
   readonly status: number;
@@ -70,9 +71,31 @@ function translateApiMessage(message: string): string {
   return message;
 }
 
-function getApiErrorMessage(payload: unknown, status: number): string {
+function isUkrainian(message: string): boolean {
+  return /[А-Яа-яІіЇїЄєҐґ]/.test(message);
+}
+
+function getStatusErrorMessage(status: number, path: string): string {
+  if (status === 400 || status === 422) {
+    return uk.auth.apiErrors.invalidRequest;
+  }
+  if (status === 401) {
+    return path === '/api/auth/login'
+      ? uk.auth.apiErrors.invalidLogin
+      : uk.auth.sessionExpired;
+  }
+  if (status === 403) return uk.auth.apiErrors.forbidden;
+  if (status === 404) return uk.auth.apiErrors.notFound;
+  if (status === 409) return uk.auth.apiErrors.conflict;
+  if (status === 429) return uk.auth.apiErrors.tooManyRequests;
+  if (status >= 500) return uk.auth.apiErrors.server;
+  return uk.auth.apiErrors.requestFailed;
+}
+
+function getApiErrorMessage(payload: unknown, status: number, path: string): string {
   if (typeof payload === 'string' && payload.trim()) {
-    return translateApiMessage(payload);
+    const translated = translateApiMessage(payload);
+    return isUkrainian(translated) ? translated : getStatusErrorMessage(status, path);
   }
 
   if (payload && typeof payload === 'object') {
@@ -100,16 +123,18 @@ function getApiErrorMessage(payload: unknown, status: number): string {
         )
       : [];
 
-    return (
+    const serverMessage =
       validationMessages.join(' ') ||
       (error.detail ? translateApiMessage(error.detail) : '') ||
       (error.message ? translateApiMessage(error.message) : '') ||
       error.title ||
-      `${uk.auth.serverRequestFailed} (${status}).`
-    );
+      '';
+    return serverMessage && isUkrainian(serverMessage)
+      ? serverMessage
+      : getStatusErrorMessage(status, path);
   }
 
-  return `${uk.auth.serverRequestFailed} (${status}).`;
+  return getStatusErrorMessage(status, path);
 }
 
 async function request<T>(
@@ -138,12 +163,15 @@ async function request<T>(
       headers,
     });
   } catch {
-    throw new Error(
-      uk.auth.serverConnectionFailed,
-    );
+    throw new Error(uk.auth.serverConnectionFailed);
   }
 
-  const responseText = await response.text();
+  let responseText: string;
+  try {
+    responseText = await response.text();
+  } catch {
+    throw new Error(uk.auth.serverConnectionFailed);
+  }
   let payload: unknown;
 
   if (responseText) {
@@ -155,7 +183,14 @@ async function request<T>(
   }
 
   if (!response.ok) {
-    throw new ApiError(getApiErrorMessage(payload, response.status), response.status);
+    if (response.status === 401 && session) {
+      clearStoredSession();
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    }
+    throw new ApiError(
+      getApiErrorMessage(payload, response.status, path),
+      response.status,
+    );
   }
 
   return payload as T;
@@ -180,6 +215,7 @@ function readStoredSession(): LoginResponse | null {
     session = JSON.parse(serializedSession) as LoginResponse;
   } catch {
     clearStoredSession();
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     return null;
   }
 
@@ -191,6 +227,7 @@ function readStoredSession(): LoginResponse | null {
     Date.parse(session.expiresAtUtc) <= Date.now()
   ) {
     clearStoredSession();
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     return null;
   }
 
@@ -220,7 +257,8 @@ export async function authenticatedRequest<T>(
 ): Promise<T> {
   const session = readStoredSession();
   if (!session) {
-    throw new Error(uk.auth.sessionExpired);
+    window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
+    throw new ApiError(uk.auth.sessionExpired, 401);
   }
   return request<T>(path, options, session);
 }

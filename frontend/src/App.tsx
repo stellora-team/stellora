@@ -9,7 +9,12 @@ import DiaryPage from './pages/DiaryPage';
 import HabitsPage from './pages/HabitsPage';
 import FocusPage from './pages/FocusPage';
 import SpacePage from './pages/SpacePage';
-import { getCurrentUser, logoutUser, type UserProfile } from './services/authService';
+import {
+  getCurrentUser,
+  logoutUser,
+  SESSION_EXPIRED_EVENT,
+  type UserProfile,
+} from './services/authService';
 import logoIcon from './assets/icons/logo.svg';
 import './App.css';
 import StatisticsPage from './pages/StatisticsPage';
@@ -48,6 +53,18 @@ function App() {
   const [authNotice, setAuthNotice] = useState('');
 
   useEffect(() => {
+    function handleSessionExpired() {
+      setUser(null);
+      setAuthNotice('Сесію завершено. Увійдіть знову.');
+      setPage('login');
+      setCheckingSession(false);
+    }
+
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+  }, []);
+
+  useEffect(() => {
     let active = true;
 
     getCurrentUser()
@@ -60,6 +77,10 @@ function App() {
       })
       .catch((error: unknown) => {
         if (!active) return;
+        if (error instanceof Error && error.message.includes('Сесію завершено')) {
+          setPage('login');
+          return;
+        }
         setAuthNotice(
           error instanceof Error
             ? `${uk.auth.sessionCheckFailedWithReason} ${error.message}`

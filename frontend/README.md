@@ -7,7 +7,10 @@ The login, registration, and logout forms use the Stellora API at
 dashboard, categories, and habits from the API; creating, completing, and
 deleting habits are also sent to the backend. Tasks, focus sessions, and mood
 entries remain browser-local because the current API does not provide routes
-for them. To use another deployment, set
+for them. The memory journal uses authenticated CRUD requests under
+`/api/memories`; its request body contains `title`, `content`, and date-only
+`occurredOn`. The memory location field is kept on the client and is not sent
+to the API. To use another deployment, set
 `VITE_API_BASE_URL` in the frontend environment before starting or building
 Vite. The value is the API base URL, without an endpoint path.
 

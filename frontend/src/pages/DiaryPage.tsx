@@ -4,7 +4,13 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useNotifications } from '../components/useNotifications';
 import { ApiError, authenticatedRequest } from '../services/authService';
+import {
+  memoryService,
+  type MemoryEntry,
+  type SaveMemoryEntryRequest,
+} from '../services/memoryService';
 import './DiaryPage.css';
 import logoIcon from '../assets/icons/logo.svg';
 import bannerImage from '../assets/images/planner-banner.png';
@@ -57,8 +63,14 @@ interface SaveNoteRequest {
   content: string;
 }
 
-type Tab = 'notes' | 'mood';
+type Tab = 'notes' | 'mood' | 'memories';
 type EditorMode = { kind: 'idle' } | { kind: 'create' } | { kind: 'edit'; id: string };
+type MemoryMode =
+  | { kind: 'idle' }
+  | { kind: 'view'; id: string }
+  | { kind: 'create' }
+  | { kind: 'edit'; id: string };
+type DiaryMemory = MemoryEntry & { location: string };
 type Toast = { type: 'success' | 'error'; title: string; text: string };
 
 const notesApi = {
@@ -190,6 +202,68 @@ function notePreview(content: string): string {
   return line ?? uk.diary.noteNotFound;
 }
 
+function memoryPreview(description: string): string {
+  const line = description
+    .split('\n')
+    .map((part) => part.trim())
+    .find(Boolean);
+  return line ?? uk.diary.memories.noDescription;
+}
+
+function parseMemoryDate(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(0);
+  date.setFullYear(year, month - 1, day);
+  date.setHours(0, 0, 0, 0);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+  return date;
+}
+
+function isValidMemoryDate(value: string): boolean {
+  return parseMemoryDate(value) !== null;
+}
+
+function memoryDateInputValue(value: string): string {
+  const date = value.slice(0, 10);
+  return isValidMemoryDate(date) ? date : '';
+}
+
+function memoryEventTimestamp(value: string): number {
+  return parseMemoryDate(memoryDateInputValue(value))?.getTime() ?? 0;
+}
+
+function formatMemoryEventDate(value: string): string {
+  const date = parseMemoryDate(memoryDateInputValue(value));
+  if (!date) return uk.states.unknownDate;
+  return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
+}
+
+function formatMemoryCreatedAt(value: string): string {
+  const date = parseUtc(value);
+  if (!date) return uk.states.unknownDate;
+  return `${uk.diary.memories.created} ${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()} ${uk.diary.memories.at} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function formatMemoryEditedDates(memory: MemoryEntry): string {
+  const formatDate = (value: string): string => {
+    const date = parseUtc(value);
+    if (!date) return uk.states.unknownDate;
+    return `${pad(date.getDate())}.${pad(date.getMonth() + 1)}.${date.getFullYear()}`;
+  };
+  return `${uk.diary.memories.created} ${formatDate(memory.createdAtUtc)} · ${uk.diary.memories.edited} ${formatDate(memory.updatedAtUtc ?? memory.createdAtUtc)}`;
+}
+
 function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
     if (error.status === 401) return uk.diary.noteAuthExpired;
@@ -201,12 +275,23 @@ function errorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+function memoryErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return uk.auth.sessionExpired;
+    if (error.status === 400 || error.status === 422) {
+      return uk.diary.memories.invalid;
+    }
+  }
+  if (error instanceof Error && error.message) return error.message;
+  return fallback;
+}
+
 function moodErrorText(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 401) return uk.diary.noteAuthExpired;
   }
   if (error instanceof Error && error.message) return error.message;
-  return uk.actions.retry;
+  return uk.diary.moodSaveError;
 }
 
 const SAVE_ERROR = uk.diary.saveError;
@@ -425,6 +510,9 @@ type IconName =
   | 'search'
   | 'sort'
   | 'clock'
+  | 'calendar'
+  | 'pin'
+  | 'pencil'
   | 'plus'
   | 'check'
   | 'trash'
@@ -518,6 +606,23 @@ const ICONS: Record<IconName, ReactNode> = {
       <path d="M12 6v6l4 2" />
     </>
   ),
+  calendar: (
+    <>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M16 3v4M8 3v4M3 10h18" />
+    </>
+  ),
+  pin: (
+    <>
+      <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
+      <circle cx="12" cy="10" r="2.5" />
+    </>
+  ),
+  pencil: (
+    <>
+      <path d="m15 5 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z" />
+    </>
+  ),
   plus: <path d="M12 4v16M4 12h16" strokeWidth="2.4" />,
   check: <path d="M20 6 9 17l-5-5" strokeWidth="2.6" />,
   trash: (
@@ -578,6 +683,7 @@ const NAV_ITEMS: { id: NavId; label: string; icon: IconName }[] = [
 ];
 
 export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
+  const { notifyError } = useNotifications();
   const [tab, setTab] = useState<Tab>('notes');
 
   const [notes, setNotes] = useState<NoteResponse[]>([]);
@@ -602,6 +708,23 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
   const [moodBusy, setMoodBusy] = useState(false);
   const [selectedMood, setSelectedMood] = useState<number | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+
+  const [memories, setMemories] = useState<DiaryMemory[]>([]);
+  const [memoryLoadState, setMemoryLoadState] =
+    useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [memoryLoadError, setMemoryLoadError] = useState('');
+  const [memoryQuery, setMemoryQuery] = useState('');
+  const [memoryNewestFirst, setMemoryNewestFirst] = useState(true);
+  const [memoryMode, setMemoryMode] = useState<MemoryMode>({ kind: 'idle' });
+  const [memoryTitle, setMemoryTitle] = useState('');
+  const [memoryEventDate, setMemoryEventDate] = useState('');
+  const [memoryLocation, setMemoryLocation] = useState('');
+  const [memoryDescription, setMemoryDescription] = useState('');
+  const [memoryFormError, setMemoryFormError] = useState('');
+  const [memorySaving, setMemorySaving] = useState(false);
+  const [confirmingMemoryDelete, setConfirmingMemoryDelete] = useState(false);
+  const [deletingMemory, setDeletingMemory] = useState(false);
+  const [memoryDeleteError, setMemoryDeleteError] = useState('');
 
   function reportError(error: unknown) {
     if (error instanceof ApiError && error.status === 401) onUnauthorized?.();
@@ -634,6 +757,29 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
     }
   }
 
+  async function loadMemories() {
+    setMemoryLoadState('loading');
+    setMemoryLoadError('');
+
+    try {
+      const entries = await memoryService.list();
+      setMemories((current) => {
+        const locations = new Map(current.map((memory) => [memory.id, memory.location]));
+        return entries.map((memory) => ({
+          ...memory,
+          location: locations.get(memory.id) ?? '',
+        }));
+      });
+      setMemoryLoadState('ready');
+    } catch (error) {
+      reportError(error);
+      setMemoryLoadError(
+        memoryErrorMessage(error, uk.diary.memories.loadError),
+      );
+      setMemoryLoadState('error');
+    }
+  }
+
   useEffect(() => {
     void loadNotes();
   }, []);
@@ -652,6 +798,19 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [confirmingDelete, deleting]);
+
+  useEffect(() => {
+    if (!confirmingMemoryDelete) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !deletingMemory) {
+        setConfirmingMemoryDelete(false);
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [confirmingMemoryDelete, deletingMemory]);
 
   useEffect(() => {
     if (!toast) return;
@@ -680,6 +839,10 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
   );
 
   const activeNote = mode.kind === 'edit' ? notes.find((note) => note.id === mode.id) : undefined;
+  const activeMemory =
+    memoryMode.kind === 'view' || memoryMode.kind === 'edit'
+      ? memories.find((memory) => memory.id === memoryMode.id)
+      : undefined;
 
   const isDirty =
     mode.kind === 'edit'
@@ -688,6 +851,20 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
       : mode.kind === 'create'
         ? title.trim() !== '' || content !== ''
         : false;
+
+  const memoryIsDirty =
+    memoryMode.kind === 'edit'
+        ? activeMemory !== undefined &&
+          (memoryTitle !== activeMemory.title ||
+            memoryEventDate !== memoryDateInputValue(activeMemory.occurredOn) ||
+            memoryLocation !== (activeMemory.location ?? '') ||
+            memoryDescription !== activeMemory.content)
+        : memoryMode.kind === 'create'
+          ? memoryTitle.trim() !== '' ||
+            memoryEventDate !== '' ||
+            memoryLocation.trim() !== '' ||
+            memoryDescription !== ''
+          : false;
 
   const visibleNotes = useMemo(() => {
     const text = query.trim().toLowerCase();
@@ -704,6 +881,22 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
       return newestFirst ? diff : -diff;
     });
   }, [notes, query, newestFirst]);
+
+  const visibleMemories = useMemo(() => {
+    const text = memoryQuery.trim().toLocaleLowerCase();
+    const filtered = text
+      ? memories.filter((memory) =>
+          [memory.title, memory.content, memory.location].some((value) =>
+            value.toLocaleLowerCase().includes(text),
+          ),
+        )
+      : memories;
+
+    return [...filtered].sort((a, b) => {
+      const diff = memoryEventTimestamp(b.occurredOn) - memoryEventTimestamp(a.occurredOn);
+      return memoryNewestFirst ? diff : -diff;
+    });
+  }, [memories, memoryQuery, memoryNewestFirst]);
 
   function confirmDiscard(): boolean {
     return !isDirty || window.confirm(DISCARD_CONFIRM);
@@ -749,15 +942,144 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
 
   function handleTabChange(next: Tab) {
     if (next === tab) return;
-    if (!confirmDiscard()) return;
+    if (tab === 'notes' && !confirmDiscard()) return;
+    if (
+      tab === 'memories' &&
+      memoryIsDirty &&
+      !window.confirm(uk.diary.discardChanges)
+    ) {
+      return;
+    }
 
-    if (next === 'mood') {
+    if (tab === 'notes') {
       resetFeedback();
       setMode({ kind: 'idle' });
       setTitle('');
       setContent('');
     }
+    if (tab === 'memories') resetMemoryForm();
     setTab(next);
+    if (next === 'memories' && memoryLoadState === 'idle') {
+      void loadMemories();
+    }
+  }
+
+  function resetMemoryForm() {
+    setMemoryMode({ kind: 'idle' });
+    setMemoryTitle('');
+    setMemoryEventDate('');
+    setMemoryLocation('');
+    setMemoryDescription('');
+    setMemoryFormError('');
+    setMemoryDeleteError('');
+  }
+
+  function handleNewMemory() {
+    if (memoryIsDirty && !window.confirm(uk.diary.discardChanges)) return;
+    resetMemoryForm();
+    setMemoryMode({ kind: 'create' });
+  }
+
+  function handleSelectMemory(memory: DiaryMemory) {
+    if (memoryIsDirty && !window.confirm(uk.diary.discardChanges)) return;
+    setMemoryFormError('');
+    setMemoryMode({ kind: 'view', id: memory.id });
+  }
+
+  function handleEditMemory() {
+    if (!activeMemory) return;
+    setMemoryTitle(activeMemory.title);
+    setMemoryEventDate(memoryDateInputValue(activeMemory.occurredOn));
+    setMemoryLocation(activeMemory.location ?? '');
+    setMemoryDescription(activeMemory.content);
+    setMemoryFormError('');
+    setMemoryMode({ kind: 'edit', id: activeMemory.id });
+  }
+
+  function handleCancelMemory() {
+    if (memoryMode.kind === 'edit' && activeMemory) {
+      setMemoryTitle(activeMemory.title);
+      setMemoryEventDate(memoryDateInputValue(activeMemory.occurredOn));
+      setMemoryLocation(activeMemory.location ?? '');
+      setMemoryDescription(activeMemory.content);
+      setMemoryFormError('');
+      setMemoryMode({ kind: 'view', id: activeMemory.id });
+      return;
+    }
+    resetMemoryForm();
+  }
+
+  async function handleSaveMemory() {
+    if (memorySaving || (memoryMode.kind !== 'create' && memoryMode.kind !== 'edit')) return;
+
+    if (!memoryTitle.trim()) {
+      setMemoryFormError(uk.diary.memories.titleRequired);
+      return;
+    }
+    if (!isValidMemoryDate(memoryEventDate)) {
+      setMemoryFormError(uk.diary.memories.invalidDate);
+      return;
+    }
+    if (!memoryDescription.trim()) {
+      setMemoryFormError(uk.diary.memories.descriptionRequired);
+      return;
+    }
+
+    setMemorySaving(true);
+    setMemoryFormError('');
+
+    const body: SaveMemoryEntryRequest = {
+      title: memoryTitle.trim(),
+      content: memoryDescription.trim(),
+      occurredOn: memoryEventDate,
+    };
+
+    try {
+      const savedEntry =
+        memoryMode.kind === 'create'
+          ? await memoryService.create(body)
+          : await memoryService.update(memoryMode.id, body);
+      const saved: DiaryMemory = { ...savedEntry, location: memoryLocation.trim() };
+      setMemories((current) =>
+        memoryMode.kind === 'create'
+          ? [saved, ...current]
+          : current.map((memory) => (memory.id === saved.id ? saved : memory)),
+      );
+      setMemoryMode({ kind: 'view', id: saved.id });
+      setMemoryTitle(saved.title);
+      setMemoryEventDate(memoryDateInputValue(saved.occurredOn));
+      setMemoryLocation(saved.location);
+      setMemoryDescription(saved.content);
+    } catch (error) {
+      reportError(error);
+      setMemoryFormError(
+        memoryErrorMessage(error, uk.diary.memories.saveError),
+      );
+    } finally {
+      setMemorySaving(false);
+    }
+  }
+
+  async function handleConfirmMemoryDelete() {
+    if (memoryMode.kind !== 'edit' || deletingMemory) return;
+
+    const id = memoryMode.id;
+    setDeletingMemory(true);
+    setMemoryDeleteError('');
+
+    try {
+      await memoryService.remove(id);
+      setMemories((current) => current.filter((memory) => memory.id !== id));
+      setConfirmingMemoryDelete(false);
+      resetMemoryForm();
+    } catch (error) {
+      reportError(error);
+      setMemoryDeleteError(
+        memoryErrorMessage(error, uk.diary.memories.deleteError),
+      );
+    } finally {
+      setDeletingMemory(false);
+    }
   }
 
   async function handleSave() {
@@ -791,6 +1113,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
       }
     } catch (error) {
       reportError(error);
+      notifyError(errorMessage(error, SAVE_ERROR));
       setFormError(errorMessage(error, SAVE_ERROR));
       setSaveFailed(true);
     } finally {
@@ -815,7 +1138,9 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
       setConfirmingDelete(false);
     } catch (error) {
       reportError(error);
-      setDeleteError(errorMessage(error, uk.diary.deleteError));
+      const message = errorMessage(error, uk.diary.deleteError);
+      notifyError(message);
+      setDeleteError(message);
     } finally {
       setDeleting(false);
     }
@@ -837,11 +1162,7 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
       });
     } catch (error) {
       reportError(error);
-      setToast({
-        type: 'error',
-        title: uk.diary.moodSaveError,
-        text: moodErrorText(error),
-      });
+      notifyError(moodErrorText(error));
     } finally {
       setMoodBusy(false);
     }
@@ -901,7 +1222,9 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
             <h1>{uk.diary.title}</h1>
           </section>
 
-          <div className={`diary-content${tab === 'mood' ? ' is-mood' : ''}`}>
+          <div
+            className={`diary-content${tab === 'mood' ? ' is-mood' : ''}${tab === 'memories' ? ' is-memories' : ''}`}
+          >
             <div className="diary-toolbar">
               <div className="diary-tabs" role="tablist" aria-label={uk.navigation.diary}>
                 <button
@@ -922,12 +1245,31 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
                 >
                   {uk.diary.mood}
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'memories'}
+                  className={`diary-tab${tab === 'memories' ? ' is-active' : ''}`}
+                  onClick={() => handleTabChange('memories')}
+                >
+                  {uk.diary.memories.tab}
+                </button>
               </div>
 
               {tab === 'notes' && (
                 <button type="button" className="diary-new-button" onClick={handleNewNote}>
                   <Icon name="plus" className="diary-new-icon" />
                   <span>{uk.diary.newNote}</span>
+                </button>
+              )}
+              {tab === 'memories' && (
+                <button
+                  type="button"
+                  className="diary-new-button"
+                  onClick={handleNewMemory}
+                >
+                  <Icon name="plus" className="diary-new-icon" />
+                  <span>{uk.diary.memories.new}</span>
                 </button>
               )}
             </div>
@@ -1121,6 +1463,332 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
                 </div>
               </section>
             )}
+
+            {tab === 'memories' && (
+              <section className="diary-panel diary-list-panel" aria-label={uk.diary.memories.list}>
+                <label className="diary-search">
+                  <Icon name="search" className="diary-search-icon" />
+                  <input
+                    type="search"
+                    placeholder={uk.diary.memories.searchPlaceholder}
+                    aria-label={uk.diary.memories.search}
+                    value={memoryQuery}
+                    onChange={(event) => setMemoryQuery(event.target.value)}
+                  />
+                </label>
+
+                <div className="diary-list-meta">
+                  <span>
+                    <strong>
+                      {memoryLoadState === 'ready' ? visibleMemories.length : 0}
+                    </strong>{' '}
+                    {plural(memoryLoadState === 'ready' ? visibleMemories.length : 0, uk.diary.memories.count)}
+                  </span>
+                  <button
+                    type="button"
+                    className="diary-sort"
+                    onClick={() => setMemoryNewestFirst((current) => !current)}
+                  >
+                    <Icon name="sort" className="diary-sort-icon" />
+                    {memoryNewestFirst ? uk.diary.sortNewest : uk.diary.sortOldest}
+                  </button>
+                </div>
+
+                {memoryLoadState === 'loading' && (
+                  <p className="diary-list-state">{uk.states.loading}</p>
+                )}
+                {memoryLoadState === 'error' && (
+                  <div className="diary-list-state">
+                    <strong>{memoryLoadError}</strong>
+                    <button
+                      type="button"
+                      className="diary-link-button"
+                      onClick={() => void loadMemories()}
+                    >
+                      {uk.actions.retry}
+                    </button>
+                  </div>
+                )}
+                {memoryLoadState === 'ready' && memories.length === 0 && (
+                  <div className="memory-list-empty">
+                    <strong>{uk.diary.memories.emptyListTitle}</strong>
+                    <span>{uk.diary.memories.emptyListDescription}</span>
+                  </div>
+                )}
+                {memoryLoadState === 'ready' &&
+                  memories.length > 0 &&
+                  visibleMemories.length === 0 && (
+                    <div className="diary-list-state">
+                      <strong>{uk.diary.nothingFound}</strong>
+                      <span>{uk.diary.changeSearch}</span>
+                    </div>
+                  )}
+                {visibleMemories.length > 0 && (
+                  <ul className="diary-notes memory-cards">
+                    {visibleMemories.map((memory) => {
+                      const selected =
+                        (memoryMode.kind === 'view' || memoryMode.kind === 'edit') &&
+                        memoryMode.id === memory.id;
+                      return (
+                        <li key={memory.id}>
+                          <button
+                            type="button"
+                            className={`memory-card${selected ? ' is-active' : ''}`}
+                            aria-pressed={selected}
+                            onClick={() => handleSelectMemory(memory)}
+                          >
+                            <span className="memory-card-title">{memory.title}</span>
+                            <span className="memory-card-preview">
+                              {memoryPreview(memory.content)}
+                            </span>
+                            <span className="memory-card-meta">
+                              <span>
+                                <Icon name="calendar" />
+                                {formatMemoryEventDate(memory.occurredOn)}
+                              </span>
+                              {memory.location && (
+                                <span>
+                                  <Icon name="pin" />
+                                  {memory.location}
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            )}
+
+            {tab === 'memories' && memoryMode.kind === 'idle' && (
+              memoryLoadState === 'ready' && memories.length === 0 ? (
+                <section className="diary-panel diary-editor is-idle memory-idle memory-empty-state">
+                  <img className="diary-idle-image" src={emptyImage} alt="" />
+                  <div className="diary-idle-title">
+                    <span className="diary-idle-line" />
+                    <SparkIcon className="diary-idle-spark" />
+                    <h2>{uk.diary.memories.emptyTitle}</h2>
+                    <SparkIcon className="diary-idle-spark" />
+                    <span className="diary-idle-line" />
+                  </div>
+                  <p>
+                    {uk.diary.memories.emptyDescription}
+                  </p>
+                  <button
+                    type="button"
+                    className="diary-new-button memory-empty-create"
+                    onClick={handleNewMemory}
+                  >
+                    <Icon name="plus" className="diary-new-icon" />
+                    <span>{uk.diary.memories.createFirst}</span>
+                  </button>
+                </section>
+              ) : (
+                <section className="diary-panel diary-editor is-idle memory-idle">
+                  <img className="diary-idle-image" src={emptyImage} alt="" />
+                  <div className="diary-idle-title">
+                    <span className="diary-idle-line" />
+                    <SparkIcon className="diary-idle-spark" />
+                    <h2>{uk.diary.memories.selectTitle}</h2>
+                    <SparkIcon className="diary-idle-spark" />
+                    <span className="diary-idle-line" />
+                  </div>
+                  <p>
+                    {uk.diary.memories.selectDescription}
+                  </p>
+                </section>
+              )
+            )}
+
+            {tab === 'memories' && memoryMode.kind === 'view' && activeMemory && (
+              <section className="diary-panel memory-detail">
+                <div className="memory-detail-heading">
+                  <span className="memory-detail-icon">
+                    <SparkIcon />
+                  </span>
+                  <div className="memory-detail-title-wrap">
+                    <h2>{activeMemory.title}</h2>
+                    <div className="memory-detail-meta">
+                      <span>
+                        <Icon name="calendar" />
+                        {formatMemoryEventDate(activeMemory.occurredOn)}
+                      </span>
+                      {activeMemory.location && (
+                        <span>
+                          <Icon name="pin" />
+                          {activeMemory.location}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <div className="memory-detail-divider" />
+                <div className="memory-detail-description">
+                  <h3>{uk.fields.description}</h3>
+                  <p>{activeMemory.content}</p>
+                </div>
+                <div className="memory-detail-footer">
+                  <span className="memory-created">
+                    <Icon name="clock" />
+                    {formatMemoryCreatedAt(activeMemory.createdAtUtc)}
+                  </span>
+                  <button
+                    type="button"
+                    className="memory-edit-button"
+                    onClick={handleEditMemory}
+                  >
+                    <Icon name="pencil" />
+                    {uk.actions.edit}
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {tab === 'memories' &&
+              (memoryMode.kind === 'create' || memoryMode.kind === 'edit') && (
+                <section className="diary-panel memory-form">
+                  <div className="memory-form-heading">
+                    <div>
+                      <h2>
+                        {memoryMode.kind === 'create' ? uk.diary.memories.new : uk.diary.memories.edit}
+                      </h2>
+                      <p>
+                        {memoryMode.kind === 'create'
+                          ? uk.diary.memories.createPrompt
+                          : uk.diary.memories.editPrompt}
+                      </p>
+                    </div>
+                    {memoryMode.kind === 'edit' ? (
+                      <button
+                        type="button"
+                        className="memory-heading-delete"
+                        onClick={() => {
+                          setMemoryDeleteError('');
+                          setConfirmingMemoryDelete(true);
+                        }}
+                        disabled={memorySaving}
+                      >
+                        {uk.actions.delete}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="memory-form-close"
+                        aria-label={uk.actions.cancel}
+                        onClick={handleCancelMemory}
+                        disabled={memorySaving}
+                      >
+                        <Icon name="close" />
+                      </button>
+                    )}
+                  </div>
+
+                  {memoryFormError && (
+                    <p className="diary-form-error" role="alert">
+                      <Icon name="alert" className="diary-form-error-icon" />
+                      <span>{memoryFormError}</span>
+                    </p>
+                  )}
+
+                  <label className="memory-field">
+                    <span>
+                      {uk.diary.memories.title}
+                      {memoryMode.kind === 'edit' && <> <em>*</em></>}
+                    </span>
+                    <input
+                      type="text"
+                      maxLength={200}
+                      value={memoryTitle}
+                      placeholder={uk.diary.memories.titlePlaceholder}
+                      onChange={(event) => {
+                        setMemoryTitle(event.target.value);
+                        setMemoryFormError('');
+                      }}
+                    />
+                  </label>
+
+                  <div className="memory-field-row">
+                    <label className="memory-field">
+                      <span>{uk.diary.memories.eventDate}</span>
+                      <span className="memory-input-wrap">
+                        <Icon name="calendar" />
+                        <input
+                          type="date"
+                          value={memoryEventDate}
+                          onChange={(event) => {
+                            setMemoryEventDate(event.target.value);
+                            setMemoryFormError('');
+                          }}
+                        />
+                      </span>
+                    </label>
+                    <label className="memory-field">
+                      <span>{uk.diary.memories.location}</span>
+                      <span className="memory-input-wrap">
+                        <Icon name="pin" />
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={memoryLocation}
+                          placeholder={uk.diary.memories.locationPlaceholder}
+                          onChange={(event) => {
+                            setMemoryLocation(event.target.value);
+                            setMemoryFormError('');
+                          }}
+                        />
+                      </span>
+                    </label>
+                  </div>
+
+                  <label className="memory-field memory-description-field">
+                    <span>{uk.diary.memories.description}</span>
+                    <span className="memory-description-wrap">
+                      <textarea
+                        maxLength={1000}
+                        value={memoryDescription}
+                        placeholder={uk.diary.memories.descriptionPlaceholder}
+                        onChange={(event) => {
+                          setMemoryDescription(event.target.value);
+                          setMemoryFormError('');
+                        }}
+                      />
+                      <span>{memoryDescription.length}/1000</span>
+                    </span>
+                  </label>
+
+                  <p className="memory-created-hint">
+                    <Icon name="clock" />
+                    {memoryMode.kind === 'edit' && activeMemory
+                      ? formatMemoryEditedDates(activeMemory)
+                      : uk.diary.memories.createdAutomatically}
+                  </p>
+
+                  <div className="memory-form-footer">
+                    <button
+                      type="button"
+                      className="diary-btn"
+                      onClick={handleCancelMemory}
+                      disabled={memorySaving}
+                    >
+                      {uk.actions.cancel}
+                    </button>
+                    <button
+                      type="button"
+                      className="diary-btn diary-btn--save is-dirty memory-save-button"
+                      onClick={() => void handleSaveMemory()}
+                      disabled={memorySaving}
+                    >
+                      {memorySaving
+                        ? uk.actions.saving
+                        : memoryMode.kind === 'create'
+                          ? uk.diary.saveNote
+                          : uk.actions.saveChanges}
+                    </button>
+                  </div>
+                </section>
+              )}
 
             {tab === 'mood' && (
               <>
@@ -1331,6 +1999,56 @@ export default function Diary({ onNavigate, onUnauthorized }: DiaryProps) {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {confirmingMemoryDelete && activeMemory && (
+        <div
+          className="diary-overlay memory-delete-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !deletingMemory) {
+              setConfirmingMemoryDelete(false);
+            }
+          }}
+        >
+          <section
+            className="memory-delete-modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="memory-confirm-title"
+            aria-describedby="memory-confirm-description"
+          >
+            <span className="memory-delete-icon">
+              <Icon name="trash" />
+            </span>
+            <h2 id="memory-confirm-title">{uk.diary.memories.deleteTitle}</h2>
+            <p id="memory-confirm-description">
+              {uk.diary.memories.deletePromptStart}{activeMemory.title}{uk.diary.memories.deletePromptEnd}
+            </p>
+            {memoryDeleteError && (
+              <p className="memory-delete-error" role="alert">
+                {memoryDeleteError}
+              </p>
+            )}
+            <div className="memory-delete-actions">
+              <button
+                type="button"
+                className="memory-delete-cancel"
+                disabled={deletingMemory}
+                onClick={() => setConfirmingMemoryDelete(false)}
+              >
+                {uk.actions.cancel}
+              </button>
+              <button
+                type="button"
+                className="memory-delete-confirm"
+                disabled={deletingMemory}
+                onClick={() => void handleConfirmMemoryDelete()}
+              >
+                {deletingMemory ? uk.actions.deleting : uk.actions.delete}
+              </button>
+            </div>
+          </section>
         </div>
       )}
     </main>

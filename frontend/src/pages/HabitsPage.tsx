@@ -7,6 +7,7 @@ import {
   type MouseEvent,
 } from 'react';
 import logoIcon from '../assets/icons/logo.svg';
+import { useNotifications } from '../components/useNotifications';
 import {
   createHabit,
   deleteHabit,
@@ -217,6 +218,7 @@ export default function HabitsPage({
   onAddHabit,
   onEditHabit,
 }: HabitsPageProps) {
+  const { notifyError } = useNotifications();
   const [habits, setHabits] = useState<ApiHabit[]>([]);
   const [todayCompletedIds, setTodayCompletedIds] = useState<Set<string>>(new Set());
   const [today, setToday] = useState(() => toISO(new Date()));
@@ -226,6 +228,8 @@ export default function HabitsPage({
   const [historyLoading, setHistoryLoading] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [historyLoadFailed, setHistoryLoadFailed] = useState(false);
   const [modalMode, setModalMode] = useState<HabitModalMode | null>(null);
   const [editingHabit, setEditingHabit] = useState<ApiHabit | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
@@ -237,6 +241,7 @@ export default function HabitsPage({
     try {
       const data = await loadHomeData();
       setHabits(data.habits);
+      setLoadFailed(false);
       setDefaultCategoryId((current) => current || data.categories[0]?.id || '');
       setTodayCompletedIds(
         new Set(
@@ -248,6 +253,7 @@ export default function HabitsPage({
       setToday(data.dashboard.today);
       setSelectedId((current) => current || data.habits[0]?.id || '');
     } catch (requestError) {
+      setLoadFailed(true);
       setError(requestError instanceof Error ? requestError.message : uk.habits.loadError);
     } finally {
       setLoading(false);
@@ -265,8 +271,10 @@ export default function HabitsPage({
     setError('');
     try {
       setHistory(await getHabitHistory(habitId));
+      setHistoryLoadFailed(false);
     } catch (requestError) {
       setHistory([]);
+      setHistoryLoadFailed(true);
       setError(requestError instanceof Error ? requestError.message : uk.habits.loadHistoryError);
     } finally {
       setHistoryLoading(false);
@@ -317,7 +325,11 @@ export default function HabitsPage({
         setSelectedId(habit.id);
       }
     } catch (requestError) {
-      setError(requestError instanceof Error ? requestError.message : uk.habits.updateCompletionError);
+      const message = requestError instanceof Error
+        ? requestError.message
+        : uk.habits.updateCompletionError;
+      setError(message);
+      notifyError(message);
     } finally {
       setBusyId('');
     }
@@ -357,6 +369,9 @@ export default function HabitsPage({
       setSelectedId(savedHabit.id);
       setModalMode(null);
       setEditingHabit(null);
+    } catch (requestError) {
+      notifyError(requestError instanceof Error ? requestError.message : uk.habits.saveError);
+      throw requestError;
     } finally {
       setModalBusy(false);
     }
@@ -373,6 +388,9 @@ export default function HabitsPage({
       await loadHabits();
       setModalMode(null);
       setEditingHabit(null);
+    } catch (requestError) {
+      notifyError(requestError instanceof Error ? requestError.message : uk.habits.deleteError);
+      throw requestError;
     } finally {
       setModalBusy(false);
     }
@@ -406,7 +424,19 @@ export default function HabitsPage({
             <button type="button" className="habits-back secondary" onClick={onBack}>{uk.actions.backHome}</button>
           </div>
         </div>
-        {error && <div className="habits-error" role="alert"><span>{error}</span><button type="button" onClick={() => void loadHabits()}>{uk.actions.retry}</button></div>}
+        {error && (
+          <div className="habits-error" role="alert">
+            <span>{error}</span>
+            {(loadFailed || historyLoadFailed) && (
+              <button
+                type="button"
+                onClick={() => void (loadFailed ? loadHabits() : loadHistory(selectedId))}
+              >
+                {uk.actions.retry}
+              </button>
+            )}
+          </div>
+        )}
         {loading ? (
           <div className="habits-empty" role="status">{uk.home.loadingHabits}</div>
         ) : habits.length === 0 ? (

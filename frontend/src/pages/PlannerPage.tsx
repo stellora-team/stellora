@@ -5,6 +5,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
+import { useNotifications } from '../components/useNotifications';
 import {
   createScheduledTask,
   deleteTask as deleteApiTask,
@@ -392,6 +393,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 const SAVE_ERROR = uk.planner.saveError;
 
 export default function Planner({ onNavigate, userId }: PlannerProps) {
+  const { notifyError } = useNotifications();
   const todayISO = toISO(new Date());
   const scope = useMemo(() => getTaskScope(userId), [userId]);
 
@@ -399,6 +401,8 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
   const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState('');
+  const [taskLoadFailed, setTaskLoadFailed] = useState(false);
+  const [taskReload, setTaskReload] = useState(0);
   const [calendarDays, setCalendarDays] = useState<CalendarDay[]>([]);
   const [calendarError, setCalendarError] = useState('');
   const [calendarReload, setCalendarReload] = useState(0);
@@ -421,17 +425,20 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
         setTasks(result.tasks);
         setCategories(result.categories);
         setReady(true);
+        setError('');
+        setTaskLoadFailed(false);
       })
       .catch(() => {
         if (cancelled) return;
         setError(uk.planner.loadTasksError);
+        setTaskLoadFailed(true);
         setReady(true);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [scope]);
+  }, [scope, taskReload]);
 
   const grid = useMemo(
     () => buildMonthGrid(view.year, view.month),
@@ -533,9 +540,10 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
     try {
       await taskApi.setDone(task.id, updated.done);
       setError('');
-    } catch {
+    } catch (cause) {
       setTasks((current) => current.map((item) => (item.id === task.id ? task : item)));
       setError(SAVE_ERROR);
+      notifyError(cause instanceof Error ? cause.message : SAVE_ERROR);
     }
   }
 
@@ -567,6 +575,11 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
           ? `${uk.planner.updateHabitError} ${cause.message}`
           : uk.planner.updateHabitError,
       );
+      notifyError(
+        cause instanceof Error
+          ? cause.message
+          : uk.planner.updateHabitError,
+      );
     } finally {
       setBusyHabitId('');
     }
@@ -590,7 +603,10 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
       setError('');
       setEditor(null);
       return true;
-    } catch {
+    } catch (cause) {
+      notifyError(
+        cause instanceof Error ? cause.message : uk.planner.saveError,
+      );
       return false;
     }
   }
@@ -602,7 +618,10 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
       setError('');
       setEditor(null);
       return true;
-    } catch {
+    } catch (cause) {
+      notifyError(
+        cause instanceof Error ? cause.message : uk.planner.deleteTaskError,
+      );
       return false;
     }
   }
@@ -659,6 +678,15 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
           {error && (
             <p className="planner-error" role="alert">
               {error}
+              {taskLoadFailed && (
+                <button
+                  type="button"
+                  className="planner-error-retry"
+                  onClick={() => setTaskReload((current) => current + 1)}
+                >
+                  {uk.actions.retry}
+                </button>
+              )}
             </p>
           )}
           {calendarError && (

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import { useNotifications } from '../components/useNotifications';
 import logoIcon from '../assets/icons/logo.svg';
 import {
   authenticatedRequest,
@@ -264,6 +265,7 @@ function syncStoredUser(user: UserProfile) {
 }
 
 export default function ProfilePage({ userName, userEmail, onBack, onNavigate }: ProfilePageProps) {
+  const { notifyError } = useNotifications();
   const stored = useMemo(() => readStoredUser(), []);
   const [serverUserId, setServerUserId] = useState('');
   const scope = serverUserId || stored.key;
@@ -273,6 +275,8 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
   const [taskSummary, setTaskSummary] = useState<TaskSummary>({ total: 0, done: 0 });
   const [focusMinutes, setFocusMinutes] = useState(0);
   const [loadingProfile, setLoadingProfile] = useState(true);
+  const [profileRetry, setProfileRetry] = useState(0);
+  const [profileLoadFailed, setProfileLoadFailed] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
 
   const [profile, setProfile] = useState<Profile>(() => {
@@ -306,6 +310,7 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
         }
 
         setServerUserId(currentUser.id);
+        setProfileLoadFailed(false);
         setEmail(currentUser.email);
         setProfile({
           username: currentUser.displayName,
@@ -347,6 +352,7 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
         }
       } catch (error) {
         if (active) {
+          setProfileLoadFailed(true);
           setStatus({
             type: 'error',
             text: error instanceof Error
@@ -363,7 +369,7 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
     return () => {
       active = false;
     };
-  }, []);
+  }, [profileRetry]);
 
   useEffect(() => {
     if (status?.type !== 'ok') return;
@@ -414,6 +420,7 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
       }
       setStatus({ type: 'ok', text: uk.profile.saved });
     } catch (error) {
+      notifyError(error instanceof Error ? error.message : 'Не вдалося зберегти зміни.');
       setStatus({
         type: 'error',
         text: error instanceof Error
@@ -591,6 +598,20 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
                 >
                   {status?.text}
                 </p>
+                {profileLoadFailed && status?.type === 'error' && !loadingProfile && (
+                  <button
+                    type="button"
+                    className="profile-btn profile-btn-cancel"
+                    onClick={() => {
+                      setStatus(null);
+                      setProfileLoadFailed(false);
+                      setLoadingProfile(true);
+                      setProfileRetry((attempt) => attempt + 1);
+                    }}
+                  >
+                    Спробувати ще раз
+                  </button>
+                )}
                 <button type="button" className="profile-btn profile-btn-cancel" onClick={handleCancel} disabled={!dirty || savingProfile || loadingProfile}>
                   {uk.actions.cancel}
                 </button>
