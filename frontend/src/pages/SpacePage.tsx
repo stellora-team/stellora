@@ -1,71 +1,9 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import Sidebar, { type SidebarPage } from '../components/Sidebar';
 import './SpacePage.css';
 import logoIcon from '../assets/icons/logo.svg';
 import { authenticatedRequest } from '../services/authService';
 import { uk } from '../locales/uk';
-
-
-
-export type NavId =
-  | 'home' | 'goals' | 'planner' | 'habits' | 'focus'
-  | 'space' | 'statistics' | 'daily' | 'profile';
-
-type IconName = 'home' | 'goals' | 'planner' | 'habits' | 'focus' | 'space' | 'statistics' | 'user';
-
-const CUT = { stroke: '#0b0b29' } as const;
-
-const NAV_ICONS: Record<IconName, ReactNode> = {
-  home: <path d="M12 2.5 2.5 10.5V21a1 1 0 0 0 1 1H9v-6h6v6h5.5a1 1 0 0 0 1-1V10.5z" fill="currentColor" stroke="none" />,
-  goals: (
-    <>
-      <path d="M2 4h7a3 3 0 0 1 3 3v14a2.5 2.5 0 0 0-2.5-2.5H2z" fill="currentColor" stroke="none" />
-      <path d="M22 4h-7a3 3 0 0 0-3 3v14a2.5 2.5 0 0 1 2.5-2.5H22z" fill="currentColor" stroke="none" />
-    </>
-  ),
-  planner: (
-    <>
-      <path d="M9 2h6a1 1 0 0 1 1 1v1h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V3a1 1 0 0 1 1-1z" fill="currentColor" stroke="none" />
-      <path d="M8 11h8M8 15.5h8" style={CUT} />
-    </>
-  ),
-  habits: (
-    <>
-      <circle cx="12" cy="12" r="10" fill="currentColor" stroke="none" />
-      <path d="m8 12.5 2.8 2.8L16 9.5" style={CUT} strokeWidth="2.2" />
-    </>
-  ),
-  focus: (
-    <>
-      <path d="M21.2 15.9A10 10 0 1 1 8 2.8" />
-      <path d="M22 12A10 10 0 0 0 12 2v10z" fill="currentColor" />
-    </>
-  ),
-  space: <path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" fill="currentColor" stroke="none" />,
-  statistics: (
-    <>
-      <rect x="3" y="12" width="4" height="9" rx="1" fill="currentColor" stroke="none" />
-      <rect x="10" y="3" width="4" height="18" rx="1" fill="currentColor" stroke="none" />
-      <rect x="17" y="8" width="4" height="13" rx="1" fill="currentColor" stroke="none" />
-    </>
-  ),
-  user: (
-    <>
-      <circle cx="12" cy="7.5" r="4.5" fill="currentColor" stroke="none" />
-      <path d="M3.5 21a8.5 8.5 0 0 1 17 0z" fill="currentColor" stroke="none" />
-    </>
-  ),
-};
-
-function Icon({ name, className }: { name: IconName; className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      {NAV_ICONS[name]}
-    </svg>
-  );
-}
-
-
-
 
 
 
@@ -549,20 +487,10 @@ function Starfield({ density = 1, className }: Props) {
 }
 
 interface CosmosProps {
-  onNavigate?: (id: NavId) => void;
+  onNavigate?: (id: SidebarPage) => void;
 }
 
 
-
-const NAV_ITEMS: { id: NavId; label: string; icon: IconName }[] = [
-  { id: 'home', label: uk.navigation.home, icon: 'home' },
-  { id: 'goals', label: uk.navigation.goals, icon: 'goals' },
-  { id: 'planner', label: uk.navigation.planner, icon: 'planner' },
-  { id: 'habits', label: uk.navigation.habits, icon: 'habits' },
-  { id: 'focus', label: uk.navigation.focus, icon: 'focus' },
-  { id: 'space', label: uk.navigation.space, icon: 'space' },
-  { id: 'statistics', label: uk.navigation.statistics, icon: 'statistics' },
-];
 
 const EMPTY: CosmosSnapshot = { items: [], spheres: CATEGORIES.length, litStarsTotal: 0, completedCount: 0 };
 
@@ -809,29 +737,7 @@ export default function SpacePage({ onNavigate }: CosmosProps) {
       </header>
 
       <div className="cosmos-shell">
-        <aside className="cosmos-sidebar" aria-label={uk.navigation.mainMenu}>
-          <nav className="cosmos-nav">
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`cosmos-nav-item${item.id === 'space' ? ' is-active' : ''}`}
-                aria-current={item.id === 'space' ? 'page' : undefined}
-                onClick={() => {
-                  if (item.id === 'space') setOpenId(null);
-                  else onNavigate?.(item.id);
-                }}
-              >
-                <Icon name={item.icon} className="cosmos-nav-icon" />
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </nav>
-          <button type="button" className="cosmos-nav-item cosmos-profile" onClick={() => onNavigate?.('profile')}>
-            <Icon name="user" className="cosmos-nav-icon" />
-            <span>{uk.navigation.profile}</span>
-          </button>
-        </aside>
+        <Sidebar activePage="space" onNavigate={onNavigate} />
 
         <section className="cosmos-main">
           {opened ? (

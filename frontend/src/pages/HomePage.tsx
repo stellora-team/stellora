@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, FormEvent, ReactNode } from 'react';
 import { useNotifications } from '../components/useNotifications';
+import Sidebar, { type SidebarPage } from '../components/Sidebar';
 import logoIcon from '../assets/icons/logo.svg';
 import spaceImage from '../assets/images/space.png';
 import {
@@ -89,7 +90,7 @@ type HomePageProps = {
   userName?: string;
   userId?: string;
   onLogout?: () => Promise<void>;
-  onNavigate?: (page: NavKey) => void;
+  onNavigate?: (page: SidebarPage) => void;
 };
 
 const DARK = '#12103a';
@@ -237,18 +238,6 @@ function Icon({
   );
 }
 
-
-const NAV: { key: NavKey; label: string; icon: IconName }[] = [
-  { key: 'main', label: uk.navigation.home, icon: 'home' },
-  { key: 'goals', label: uk.navigation.goals, icon: 'book' },
-  { key: 'planner', label: uk.navigation.planner, icon: 'clipboard' },
-  { key: 'habits', label: uk.navigation.habits, icon: 'checkCircle' },
-  { key: 'focus', label: uk.navigation.focus, icon: 'focusFill' },
-  { key: 'space', label: uk.navigation.space, icon: 'star' },
-  { key: 'statistics', label: uk.navigation.statistics, icon: 'bars' },
-  { key: 'diary', label: uk.navigation.diary, icon: 'calendarCheck' },
-  { key: 'profile', label: uk.navigation.profile, icon: 'user' },
-];
 
 const MOODS: { key: MoodKey; label: string; color: string; mouth: ReactNode }[] = [
   {
@@ -820,10 +809,7 @@ export default function HomePage({
     void Promise.resolve().then(refreshHomeData);
   }, [refreshHomeData]);
 
-  const [active, setActive] = useState<NavKey>('main');
-
   function go(key: NavKey) {
-    setActive(key);
     onNavigate?.(key);
   }
 
@@ -1109,31 +1095,7 @@ export default function HomePage({
       </header>
 
       <div className="home-body">
-        <aside className="home-sidebar">
-          <nav aria-label={uk.navigation.primary}>
-            {NAV.filter((item) => item.key !== 'profile').map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                className={`home-nav-item${active === item.key ? ' is-active' : ''}`}
-                aria-current={active === item.key ? 'page' : undefined}
-                onClick={() => go(item.key)}
-              >
-                <Icon name={item.icon} size={20} />
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </nav>
-          <button
-            type="button"
-            className={`home-nav-item home-profile${active === 'profile' ? ' is-active' : ''}`}
-            aria-current={active === 'profile' ? 'page' : undefined}
-            onClick={() => go('profile')}
-          >
-            <Icon name="user" size={20} />
-            <span>{uk.navigation.profile}</span>
-          </button>
-        </aside>
+        <Sidebar activePage="home" onNavigate={onNavigate} />
 
         {}
         <main className="home-main">

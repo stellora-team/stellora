@@ -118,6 +118,14 @@ body,
   margin: 0;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  overflow-x: hidden;
+}
+
 #root {
   max-width: none;
   border: 0;

@@ -1,0 +1,456 @@
+:root {
+  --app-sidebar-width: 189px;
+  --app-sidebar-gap: 26px;
+  --app-sidebar-left: 20px;
+}
+
+.app-sidebar {
+  position: fixed;
+  z-index: 40;
+  inset: 111px auto 23px 20px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 189px;
+  padding: 32px 0 19px;
+  overflow-x: hidden;
+  color: #f7f2ff;
+  font-family: Inter, Arial, sans-serif;
+  background: url('../assets/icons/sidebar-panel.svg') center / 100% 100% no-repeat;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  transform: translateX(0);
+  visibility: visible;
+}
+
+.app-sidebar__nav {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 17px;
+}
+
+.app-sidebar .app-sidebar__item {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 0 0 21.06px;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  height: 21.06px;
+  min-width: 0;
+  padding: 0 0 0 24px;
+  gap: 12.24px;
+  color: #f7f2ff;
+  font-family: Inter, Arial, sans-serif;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 18px;
+  text-align: left;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.app-sidebar .app-sidebar__item::before {
+  position: absolute;
+  z-index: -1;
+  top: -6px;
+  right: 10px;
+  left: 4px;
+  height: 39.6px;
+  background: url('../assets/icons/sidebar-active.svg') center / 100% 100% no-repeat;
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.app-sidebar .app-sidebar__item:hover::before,
+.app-sidebar .app-sidebar__item:focus-visible::before {
+  opacity: 0.18;
+}
+
+.app-sidebar .app-sidebar__item--active::before {
+  opacity: 1;
+}
+
+.app-sidebar .app-sidebar__item:focus-visible {
+  outline: 2px solid #e7c7ff;
+  outline-offset: 3px;
+}
+
+.app-sidebar__icon {
+  display: block;
+  flex: 0 0 22.464px;
+  width: 22.464px;
+  height: 21.06px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.app-sidebar__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app-sidebar .app-sidebar__diary {
+  margin-top: 11.6px;
+  padding-left: 26px;
+  gap: 13.6px;
+}
+
+.app-sidebar .app-sidebar__diary .app-sidebar__icon {
+  flex-basis: 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.app-sidebar .app-sidebar__profile {
+  position: absolute;
+  bottom: 19px;
+  left: 0;
+  padding-left: 25px;
+  gap: 15px;
+  font-weight: 700;
+}
+
+.app-sidebar .app-sidebar__profile .app-sidebar__icon {
+  flex-basis: 22.464px;
+  width: 22.464px;
+  height: 21.06px;
+}
+
+.app-sidebar__toggle,
+.app-sidebar__backdrop {
+  display: none;
+}
+
+.app-sidebar__spacer {
+  grid-column: 1;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.home-page,
+.goals-page,
+.planner-page,
+.diary-page,
+.focus-page,
+.cosmos-page,
+.statistics-page,
+.profile-page,
+.habits-page,
+.app-loading {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.home-page,
+.goals-page,
+.planner-page,
+.diary-page,
+.focus-page,
+.cosmos-page,
+.statistics-page,
+.profile-page,
+.habits-page {
+  min-width: 0;
+  overflow-x: clip;
+}
+
+.home-main,
+.goals-main,
+.planner-main,
+.diary-main,
+.focus-main,
+.cosmos-main,
+.statistics-main,
+.profile-content,
+.habits-content,
+.home-body > *,
+.goals-shell > *,
+.planner-shell > *,
+.diary-shell > *,
+.focus-shell > *,
+.cosmos-shell > *,
+.statistics-body > *,
+.profile-body > * {
+  min-width: 0;
+}
+
+.home-card,
+.goal-card,
+.planner-card,
+.diary-panel,
+.focus-panel,
+.cosmos-card,
+.statistics-card,
+.profile-card,
+.habits-list-card,
+.habit-history-card {
+  min-width: 0;
+}
+
+.home-page input[type='date'],
+.goals-page input[type='date'],
+.planner-page input[type='date'],
+.diary-page input[type='date'],
+.habits-page input[type='date'] {
+  color-scheme: dark;
+}
+
+.diary-notes {
+  max-height: calc(100dvh - 420px);
+}
+
+@media (min-width: 1025px) {
+  .home-body,
+  .goals-shell,
+  .planner-shell,
+  .diary-shell,
+  .focus-shell,
+  .cosmos-shell,
+  .statistics-body,
+  .profile-body,
+  .habits-shell {
+    grid-template-columns: var(--app-sidebar-width) minmax(0, 1fr) !important;
+    gap: var(--app-sidebar-gap) !important;
+    padding: 9px 30px 23px var(--app-sidebar-left) !important;
+  }
+}
+
+@media (max-width: 1024px) {
+  .app-sidebar__spacer {
+    display: none;
+  }
+
+  .app-sidebar {
+    z-index: 51;
+    inset: 0 auto 0 0;
+    width: min(300px, calc(100vw - 56px));
+    padding: max(24px, env(safe-area-inset-top)) 0 max(19px, env(safe-area-inset-bottom));
+    overflow-y: auto;
+    background-color: #0b0b29;
+    border-radius: 0 18px 18px 0;
+    box-shadow: 12px 0 40px rgba(0, 0, 0, 0.42);
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition: transform 0.22s ease, visibility 0.22s ease;
+  }
+
+  .app-sidebar.app-sidebar--open {
+    transform: translateX(0);
+    visibility: visible;
+  }
+
+  .app-sidebar__nav {
+    gap: 4px;
+  }
+
+  .app-sidebar .app-sidebar__item {
+    flex-basis: 40px;
+    height: 40px;
+  }
+
+  .app-sidebar .app-sidebar__item::before {
+    inset: 0 10px 0 4px;
+  }
+
+  .app-sidebar .app-sidebar__diary {
+    margin-top: 8px;
+  }
+
+  .app-sidebar .app-sidebar__profile {
+    bottom: max(19px, env(safe-area-inset-bottom));
+  }
+
+  .app-sidebar__toggle {
+    position: fixed;
+    z-index: 52;
+    top: 16px;
+    left: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 42px;
+    height: 42px;
+    padding: 10px;
+    gap: 5px;
+    color: #fff;
+    background: rgba(20, 15, 54, 0.92);
+    border: 1px solid #6546a7;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+
+  .app-sidebar__toggle span {
+    display: block;
+    width: 100%;
+    height: 2px;
+    background: currentColor;
+    border-radius: 2px;
+  }
+
+  .app-sidebar__toggle:focus-visible,
+  .app-sidebar__backdrop:focus-visible {
+    outline: 2px solid #e7c7ff;
+    outline-offset: 3px;
+  }
+
+  .app-sidebar__backdrop {
+    position: fixed;
+    z-index: 50;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    background: rgba(4, 3, 18, 0.64);
+    border: 0;
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+  }
+
+  body.app-sidebar-drawer-open {
+    overflow: hidden;
+  }
+
+  .home-body,
+  .goals-shell,
+  .planner-shell,
+  .diary-shell,
+  .focus-shell,
+  .cosmos-shell,
+  .statistics-body,
+  .profile-body,
+  .habits-shell {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 0 !important;
+    min-width: 0;
+    padding: 12px 20px 20px !important;
+  }
+
+  .home-row,
+  .goals-summary,
+  .goals-grid,
+  .goal-details-grid,
+  .goal-details-panels,
+  .task-date-time-fields,
+  .planner-content,
+  .diary-content,
+  .memory-field-row,
+  .focus-grid,
+  .cosmos-detail-grid,
+  .statistics-summary,
+  .statistics-grid,
+  .statistics-empty-grid,
+  .profile-content,
+  .habits-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .home-header,
+  .goals-header,
+  .planner-header,
+  .diary-header,
+  .focus-header,
+  .cosmos-header,
+  .statistics-topbar,
+  .profile-header,
+  .habits-header {
+    padding-left: 70px;
+  }
+
+  .habits-shell {
+    display: grid;
+  }
+
+  .habits-content {
+    max-width: none;
+    padding: 20px 8px 32px;
+  }
+
+  [role='dialog'],
+  [role='alertdialog'] {
+    box-sizing: border-box;
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (max-width: 768px) {
+  .home-body,
+  .goals-shell,
+  .planner-shell,
+  .diary-shell,
+  .focus-shell,
+  .cosmos-shell,
+  .statistics-body,
+  .profile-body,
+  .habits-shell {
+    padding: 12px 14px 20px !important;
+  }
+
+  .home-row,
+  .goals-summary,
+  .goals-grid,
+  .goal-details-grid,
+  .goal-details-panels,
+  .task-date-time-fields,
+  .planner-content,
+  .diary-content,
+  .memory-field-row,
+  .focus-grid,
+  .cosmos-detail-grid,
+  .statistics-summary,
+  .statistics-grid,
+  .statistics-empty-grid,
+  .profile-content,
+  .habits-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .home-header,
+  .goals-header,
+  .planner-header,
+  .diary-header,
+  .focus-header,
+  .cosmos-header,
+  .statistics-topbar,
+  .profile-header,
+  .habits-header {
+    padding-left: 68px;
+  }
+
+  .habits-heading {
+    flex-wrap: wrap;
+  }
+
+  .habits-heading-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .habit-modal-actions,
+  .habit-modal-actions.is-editing {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar,
+  .app-sidebar .app-sidebar__item::before {
+    transition: none;
+  }
+}

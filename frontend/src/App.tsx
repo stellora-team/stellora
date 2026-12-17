@@ -182,7 +182,6 @@ function App() {
     return (
       <ProfilePage
         userName={user.displayName}
-        onBack={() => handlePageNavigate('home')}
         onNavigate={handlePageNavigate}
       />
     );
@@ -193,7 +192,6 @@ function App() {
       <StatisticsPage
         userName={user.displayName}
         userId={user.id}
-        onBack={() => setPage('home')}
         onNavigate={handlePageNavigate}
       />
     );

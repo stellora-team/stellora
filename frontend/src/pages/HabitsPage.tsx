@@ -8,6 +8,7 @@ import {
 } from 'react';
 import logoIcon from '../assets/icons/logo.svg';
 import { useNotifications } from '../components/useNotifications';
+import Sidebar, { type SidebarPage } from '../components/Sidebar';
 import {
   createHabit,
   deleteHabit,
@@ -24,22 +25,11 @@ import {
 import './HabitsPage.css';
 import { uk } from '../locales/uk';
 
-type NavKey =
-  | 'main'
-  | 'goals'
-  | 'planner'
-  | 'habits'
-  | 'focus'
-  | 'space'
-  | 'statistic'
-  | 'diary'
-  | 'profile';
-
 type HabitsPageProps = {
   userName?: string;
   userId?: string;
   onBack?: () => void;
-  onNavigate?: (page: NavKey) => void;
+  onNavigate?: (page: SidebarPage) => void;
   onAddHabit?: () => void;
   onEditHabit?: (habit: ApiHabit) => void;
 };
@@ -411,6 +401,8 @@ export default function HabitsPage({
         <div className="habits-brand">Stellora<img src={logoIcon} alt="" /></div>
         <span className="habits-greeting">{userName ? `${uk.habits.greeting}, ${userName}` : ''}</span>
       </header>
+      <div className="habits-shell">
+      <Sidebar activePage="habits" onNavigate={onNavigate} />
       <main className="habits-content">
         <div className="habits-heading">
           <div>
@@ -518,12 +510,7 @@ export default function HabitsPage({
           onDelete={removeHabit}
         />
       )}
-      <nav className="habits-mobile-nav" aria-label={uk.navigation.primary}>
-        <button type="button" onClick={onBack}>{uk.navigation.home}</button>
-        <button type="button" className="is-active">{uk.navigation.habits}</button>
-        <button type="button" onClick={() => onNavigate?.('space')}>{uk.navigation.space}</button>
-        <button type="button" onClick={() => onNavigate?.('profile')}>{uk.navigation.profile}</button>
-      </nav>
+      </div>
     </div>
   );
 }

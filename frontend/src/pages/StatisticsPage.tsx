@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import Sidebar, { type SidebarPage } from '../components/Sidebar';
 import logoIcon from '../assets/icons/logo.svg';
 import tasksSummaryIcon from '../assets/Vector (1).png';
 import habitsSummaryIcon from '../assets/Vector (2).png';
@@ -38,8 +38,7 @@ export type NavigationDestination =
 type StatisticsPageProps = {
   userName: string;
   userId: string;
-  onBack: () => void;
-  onNavigate?: (destination: NavigationDestination) => void;
+  onNavigate?: (destination: SidebarPage) => void;
 };
 
 type LoadState =
@@ -66,108 +65,7 @@ const STATISTICS_CATEGORIES: StatisticsCategory[] = [
   { id: 10, label: uk.categories.harmony, color: '#d99aff' },
 ];
 
-const DARK = '#12103a';
-
-const ICONS = {
-  home: <path fill="currentColor" stroke="none" d="M12 3 3 10.5V21h6.5v-6h5v6H21V10.5z" />,
-  book: (
-    <path
-      fill="currentColor"
-      stroke="none"
-      d="M3 5.5c2.5-1 5.5-1 8.5.5v13c-3-1.5-6-1.5-8.5-.5zM12.5 6c3-1.5 5.5-1.5 8.5-.5v13c-3-1-5.5-1-8.5.5z"
-    />
-  ),
-  clipboard: (
-    <path
-      fill="currentColor"
-      stroke="none"
-      fillRule="evenodd"
-      d="M9 3h6v2h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h3zM8.5 11h7v1.6h-7zM8.5 14.5h7v1.6h-7z"
-    />
-  ),
-  checkCircle: (
-    <>
-      <circle cx="12" cy="12" r="10" fill="currentColor" stroke="none" />
-      <path d="M7.5 12.5l3 3 6-6.5" stroke={DARK} strokeWidth="2.4" />
-    </>
-  ),
-  focusFill: (
-    <>
-      <circle cx="12" cy="12" r="10" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="12" r="5" stroke={DARK} strokeWidth="2" />
-      <circle cx="12" cy="12" r="1.5" fill={DARK} stroke="none" />
-    </>
-  ),
-  star: (
-    <path
-      fill="currentColor"
-      stroke="none"
-      d="M12 2l3.1 6.6 7.2.9-5.3 5 1.4 7.2L12 18l-6.4 3.7L7 14.5 1.7 9.5l7.2-.9z"
-    />
-  ),
-  bars: (
-    <path
-      fill="currentColor"
-      stroke="none"
-      d="M3 11h4v10H3zM10 3h4v18h-4zM17 14h4v7h-4z"
-    />
-  ),
-  calendarCheck: (
-    <>
-      <rect x="3.5" y="4.5" width="17" height="16.5" rx="2.5" />
-      <path d="M8 2.5v4M16 2.5v4M3.5 10h17M9 15.5l2 2 4-4" />
-    </>
-  ),
-  user: (
-    <>
-      <circle cx="12" cy="7.5" r="4" fill="currentColor" stroke="none" />
-      <path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z" fill="currentColor" stroke="none" />
-    </>
-  ),
-} satisfies Record<string, ReactNode>;
-
-type IconName = keyof typeof ICONS;
-
-function Icon({
-  name,
-  size = 20,
-  className,
-}: {
-  name: IconName;
-  size?: number;
-  className?: string;
-}) {
-  return (
-    <svg
-      className={className}
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {ICONS[name]}
-    </svg>
-  );
-}
-
-type NavKey = 'home' | 'goals' | 'planner' | 'habits' | 'focus' | 'space' | 'statistics' | 'diary' | 'profile';
-
-const NAV: { key: NavKey; label: string; icon: IconName }[] = [
-  { key: 'home', label: uk.navigation.home, icon: 'home' },
-  { key: 'goals', label: uk.navigation.goals, icon: 'book' },
-  { key: 'planner', label: uk.navigation.planner, icon: 'clipboard' },
-  { key: 'habits', label: uk.navigation.habits, icon: 'checkCircle' },
-  { key: 'focus', label: uk.navigation.focus, icon: 'focusFill' },
-  { key: 'space', label: uk.navigation.space, icon: 'star' },
-  { key: 'statistics', label: uk.navigation.statistics, icon: 'bars' },
-  { key: 'diary', label: uk.navigation.diary, icon: 'calendarCheck' },
-  { key: 'profile', label: uk.navigation.profile, icon: 'user' },
-];
+type NavKey = SidebarPage;
 
 function BarChart({ points, maxValue }: { points: ChartPoint[]; maxValue: number }) {
   return (
@@ -188,7 +86,7 @@ function BarChart({ points, maxValue }: { points: ChartPoint[]; maxValue: number
   );
 }
 
-export default function StatisticsPage({ userName, userId, onBack, onNavigate }: StatisticsPageProps) {
+export default function StatisticsPage({ userName, userId, onNavigate }: StatisticsPageProps) {
   const [period, setPeriod] = useState<StatisticsPeriod>('7d');
   const [categoryId, setCategoryId] = useState<StatisticsCategoryId>(null);
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
@@ -280,10 +178,6 @@ export default function StatisticsPage({ userName, userId, onBack, onNavigate }:
   }
 
   function navigate(destination: NavKey) {
-    if (destination === 'home') {
-      onBack();
-      return;
-    }
     onNavigate?.(destination);
   }
 
@@ -299,22 +193,7 @@ export default function StatisticsPage({ userName, userId, onBack, onNavigate }:
       </header>
 
       <div className="statistics-body">
-        <aside className="statistics-sidebar">
-          <nav aria-label={uk.navigation.primary}>
-            {NAV.map((item) => (
-              <button
-                className={`statistics-nav-item${item.key === 'statistics' ? ' is-active' : ''}`}
-                type="button"
-                key={item.key}
-                aria-current={item.key === 'statistics' ? 'page' : undefined}
-                onClick={() => navigate(item.key)}
-              >
-                <Icon name={item.icon} />
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </nav>
-        </aside>
+        <Sidebar activePage="statistics" onNavigate={navigate} />
 
         <main className="statistics-main" aria-busy={isLoading || filterLoading}>
           <section className="statistics-banner">

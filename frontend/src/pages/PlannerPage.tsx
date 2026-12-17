@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useNotifications } from '../components/useNotifications';
+import Sidebar, { type SidebarPage } from '../components/Sidebar';
 import {
   createScheduledTask,
   deleteTask as deleteApiTask,
@@ -25,19 +26,8 @@ import bannerImage from '../assets/images/planner-banner.png';
 import emptyImage from '../assets/images/planner-empty.png';
 import { uk } from '../locales/uk';
 
-export type NavId =
-  | 'home'
-  | 'goals'
-  | 'planner'
-  | 'habits'
-  | 'focus'
-  | 'space'
-  | 'statistics'
-  | 'daily'
-  | 'profile';
-
 interface PlannerProps {
-  onNavigate?: (id: NavId) => void;
+  onNavigate?: (id: SidebarPage) => void;
   userId?: string;
 }
 
@@ -373,17 +363,6 @@ function SparkIcon({ className }: { className?: string }) {
   );
 }
 
-const NAV_ITEMS: { id: NavId; label: string; icon: IconName }[] = [
-  { id: 'home', label: uk.navigation.home, icon: 'home' },
-  { id: 'goals', label: uk.navigation.goals, icon: 'goals' },
-  { id: 'planner', label: uk.navigation.planner, icon: 'planner' },
-  { id: 'habits', label: uk.navigation.habits, icon: 'habits' },
-  { id: 'focus', label: uk.navigation.focus, icon: 'focus' },
-  { id: 'space', label: uk.navigation.space, icon: 'space' },
-  { id: 'statistics', label: uk.navigation.statistics, icon: 'statistics' },
-  { id: 'daily', label: uk.navigation.diary, icon: 'daily' },
-];
-
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: uk.common.all },
   { id: 'active', label: uk.common.active },
@@ -638,33 +617,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
       </header>
 
       <div className="planner-shell">
-        <aside className="planner-sidebar" aria-label={uk.navigation.mainMenu}>
-          <nav className="planner-nav">
-            {NAV_ITEMS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`planner-nav-item${item.id === 'planner' ? ' is-active' : ''}`}
-                aria-current={item.id === 'planner' ? 'page' : undefined}
-                onClick={() => {
-                  if (item.id !== 'planner') onNavigate?.(item.id);
-                }}
-              >
-                <Icon name={item.icon} className="planner-nav-icon" />
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </nav>
-
-          <button
-            type="button"
-            className="planner-nav-item planner-profile"
-            onClick={() => onNavigate?.('profile')}
-          >
-            <Icon name="user" className="planner-nav-icon" />
-            <span>{uk.navigation.profile}</span>
-          </button>
-        </aside>
+        <Sidebar activePage="planner" onNavigate={onNavigate} />
 
         <div className="planner-main">
           <section

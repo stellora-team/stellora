@@ -1,4 +1,5 @@
 .habits-page {
+  box-sizing: border-box;
   min-height: 100vh;
   color: #f3eeff;
   background: #090822;
@@ -14,16 +15,14 @@
   border-bottom: 1px solid #33245b;
 }
 
-.habits-back,
-.habits-mobile-nav button {
+.habits-back {
   color: #e7dcff;
   background: transparent;
   border: 0;
   cursor: pointer;
 }
 
-.habits-back:hover,
-.habits-mobile-nav button:hover { color: #d3a4ff; }
+.habits-back:hover { color: #d3a4ff; }
 
 .habits-brand {
   position: relative;
@@ -79,9 +78,8 @@
 .habit-history-list { display: flex; flex-direction: column; gap: 7px; max-height: 280px; overflow-y: auto; padding: 0; list-style: none; }
 .habit-history-list li { display: flex; justify-content: space-between; padding: 10px 12px; color: #ded4f5; background: #121234; border-radius: 7px; font-size: 13px; }
 .habit-history-list b { color: #a9e7d4; font-weight: 400; }
-.habits-mobile-nav { display: none; }
-
-.habit-modal-backdrop { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(5,4,22,.78); backdrop-filter: blur(3px); }
+.habits-shell { display: grid; grid-template-columns: 189px minmax(0, 1fr); gap: 26px; padding: 18px 30px 24px 20px; }
+.habit-modal-backdrop { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(5,4,22,.78); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 .habit-modal { width: min(100%, 470px); padding: 24px; color: #f6f0ff; background: linear-gradient(135deg,#17112f 0%,#0d0a25 100%); border: 1px solid #b84dff; border-radius: 17px; box-shadow: 0 0 34px rgba(155,65,255,.32); }
 .habit-modal-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
 .habit-modal-heading h2 { color: #f6f0ff; font-size: 23px; line-height: 1.2; }
@@ -113,7 +111,7 @@
   .habits-header { min-height: 76px; padding: 12px 18px; }
   .habits-brand { font-size: 24px; }
   .habits-greeting { display: none; }
-  .habits-content { padding: 28px 14px 80px; }
+  .habits-content { padding: 28px 14px 32px; }
   .habits-heading { align-items: start; }
   .habits-heading-actions { flex-direction: column; align-items: end; gap: 8px; }
   .habit-add-button { padding: 8px 11px; }
@@ -121,8 +119,6 @@
   .habits-back.secondary { display: none; }
   .habits-layout { grid-template-columns: 1fr; }
   .habit-calendar { grid-template-columns: repeat(10, minmax(24px, 1fr)); gap: 5px; }
-  .habits-mobile-nav { position: fixed; right: 0; bottom: 0; left: 0; z-index: 5; display: flex; justify-content: space-around; padding: 14px; background: #0b0b29; border-top: 1px solid #3b2865; }
-  .habits-mobile-nav .is-active { color: #d3a4ff; font-weight: 700; }
   .habit-modal { padding: 20px; }
   .habit-modal-heading h2 { font-size: 20px; }
   .habit-frequency-options button { padding: 0 4px; font-size: 11px; }

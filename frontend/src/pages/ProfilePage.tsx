@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { useNotifications } from '../components/useNotifications';
+import Sidebar, { type SidebarPage } from '../components/Sidebar';
 import logoIcon from '../assets/icons/logo.svg';
 import {
   authenticatedRequest,
@@ -12,25 +13,10 @@ import { loadFocusHistory } from '../services/focusService';
 import './ProfilePage.css';
 import { uk } from '../locales/uk';
 
-type NavKey =
-  | 'home'
-  | 'main'
-  | 'goals'
-  | 'planner'
-  | 'habits'
-  | 'focus'
-  | 'space'
-  | 'statistic'
-  | 'diary'
-  | 'profile';
-
-type ProfileNavigationDestination = NavKey;
-
 type ProfilePageProps = {
   userName?: string;
   userEmail?: string;
-  onBack?: () => void;
-  onNavigate?: (destination: ProfileNavigationDestination) => void;
+  onNavigate?: (destination: SidebarPage) => void;
 };
 
 type Profile = {
@@ -135,18 +121,6 @@ function Icon({ name, size = 20, className }: { name: IconName; size?: number; c
     </svg>
   );
 }
-
-const NAV: { key: NavKey; label: string; icon: IconName }[] = [
-  { key: 'main', label: uk.navigation.home, icon: 'home' },
-  { key: 'goals', label: uk.navigation.goals, icon: 'book' },
-  { key: 'planner', label: uk.navigation.planner, icon: 'clipboard' },
-  { key: 'habits', label: uk.navigation.habits, icon: 'checkCircle' },
-  { key: 'focus', label: uk.navigation.focus, icon: 'focusFill' },
-  { key: 'space', label: uk.navigation.space, icon: 'star' },
-  { key: 'statistic', label: uk.navigation.statistics, icon: 'bars' },
-  { key: 'diary', label: uk.navigation.diary, icon: 'calendarCheck' },
-  { key: 'profile', label: uk.navigation.profile, icon: 'user' },
-];
 
 const TIMEZONES = [
   'Europe/Kyiv',
@@ -264,7 +238,7 @@ function syncStoredUser(user: UserProfile) {
   }
 }
 
-export default function ProfilePage({ userName, userEmail, onBack, onNavigate }: ProfilePageProps) {
+export default function ProfilePage({ userName, userEmail, onNavigate }: ProfilePageProps) {
   const { notifyError } = useNotifications();
   const stored = useMemo(() => readStoredUser(), []);
   const [serverUserId, setServerUserId] = useState('');
@@ -452,19 +426,6 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
     };
   }, [dashboardHabits, taskSummary, focusMinutes]);
 
-  function go(key: NavKey) {
-    if (key === 'main') {
-      if (onNavigate) {
-        onNavigate('home');
-      } else {
-        onBack?.();
-      }
-      return;
-    }
-    if (key === 'profile') return;
-    onNavigate?.(key);
-  }
-
   return (
     <div className="profile-page">
       <header className="profile-header">
@@ -475,31 +436,7 @@ export default function ProfilePage({ userName, userEmail, onBack, onNavigate }:
       </header>
 
       <div className="profile-body">
-        {}
-        <aside className="profile-sidebar">
-          <nav aria-label={uk.navigation.primary}>
-            {NAV.filter((item) => item.key !== 'profile').map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                className="profile-nav-item"
-                onClick={() => go(item.key)}
-              >
-                <Icon name={item.icon} size={20} />
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </nav>
-          <button
-            type="button"
-            className="profile-nav-item profile-nav-profile is-active"
-            aria-current="page"
-            onClick={() => go('profile')}
-          >
-            <Icon name="user" size={20} />
-            <span>{uk.navigation.profile}</span>
-          </button>
-        </aside>
+        <Sidebar activePage="profile" onNavigate={onNavigate} />
 
         {}
         <main className="profile-content">

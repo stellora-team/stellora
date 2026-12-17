@@ -94,62 +94,6 @@
   padding: 9px 30px 23px 20px;
 }
 
-/* ===== Бокове меню ===== */
-
-.cosmos-sidebar {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 560px;
-  padding: 24px 6px 20px;
-  border: 1px solid #3b2865;
-  border-radius: 16px;
-  background: #0b0b29;
-}
-
-.cosmos-nav {
-  display: flex;
-  flex-direction: column;
-}
-
-.cosmos-nav-item {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  width: 100%;
-  height: 38px;
-  padding: 0 12px 0 18px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: #f7f2ff;
-  font-size: 15px;
-  line-height: 18px;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-
-.cosmos-nav-item:hover {
-  background: rgba(123, 63, 242, 0.14);
-}
-
-.cosmos-nav-item.is-active {
-  height: 40px;
-  background: linear-gradient(90deg, #7737f8 0%, #c44dd9 100%);
-  cursor: default;
-}
-
-.cosmos-nav-icon {
-  flex: 0 0 20px;
-  width: 20px;
-  height: 20px;
-}
-
-.cosmos-profile {
-  font-weight: 700;
-}
-
 .cosmos-main {
   display: flex;
   flex-direction: column;
