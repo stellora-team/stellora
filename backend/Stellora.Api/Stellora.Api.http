@@ -1,0 +1,130 @@
+@baseUrl = http://localhost:5080
+
+### Перевірка доступності API: очікується 200 OK
+GET {{baseUrl}}/api/health
+Accept: application/json
+### новий користувач: очікується 201
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "max.test@example.com",
+  "displayName": "Max",
+  "password": "TestPassword-2026!"
+}
+
+### той самий email з іншим регістром і пробілами, очікується 409
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "  MAX.TEST@example.com  ",
+  "displayName": "Another Max",
+  "password": "AnotherPassword-2026!"
+}
+
+### некоректні дані, очікується 400
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "not-an-email",
+  "displayName": "M",
+  "password": "6767676767"
+}
+
+### без токена очікується 401
+GET {{baseUrl}}/api/health/auth
+
+### з підробленим токеном також очікується 401
+GET {{baseUrl}}/api/health/auth
+Authorization: Bearer definitely-not-a-valid-token
+
+### успішний вхід: очікується 200
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "max.updated@example.com",
+  "password": "TestPassword-2026!"
+}
+
+### неправильний пароль: очікується 401
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "max.test@example.com",
+  "password": "WrongPassword-2026!"
+}
+
+### невідомий email: очікується 401
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "missing-user@example.com",
+  "password": "TestPassword-2026!"
+}
+
+### з дійсним токеном очікується 200
+GET {{baseUrl}}/api/health/auth
+Authorization: Bearer TOKEN 
+
+### до виходу очікується 200
+GET {{baseUrl}}/api/health/auth
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJlZWM4ZjE5OS1jZjQ5LTQzZjktYTdkNi00NDYyMzUzODMwMTIiLCJzaWQiOiI3NzM3Yzc4My01MWFiLTQzMzktOTU1My03YTY0Y2E5NWFkOWEiLCJqdGkiOiJhNWE1MjFjMC1kMzExLTQzMzctOWI4OS04N2ViNzIwM2MyMzgiLCJuYmYiOjE3OTMxOTk5NDIsImV4cCI6MTc5MzIwMzU0MiwiaXNzIjoiU3RlbGxvcmEuQXBpIiwiYXVkIjoiU3RlbGxvcmEuQ2xpZW50cyJ9.bDJrssqTlh1g68CbDANFhaxyQyDo1-dNqu3Sw-vFzWs
+
+### вихід очікується 204
+POST {{baseUrl}}/api/auth/logout
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJlZWM4ZjE5OS1jZjQ5LTQzZjktYTdkNi00NDYyMzUzODMwMTIiLCJzaWQiOiI3NzM3Yzc4My01MWFiLTQzMzktOTU1My03YTY0Y2E5NWFkOWEiLCJqdGkiOiJhNWE1MjFjMC1kMzExLTQzMzctOWI4OS04N2ViNzIwM2MyMzgiLCJuYmYiOjE3OTMxOTk5NDIsImV4cCI6MTc5MzIwMzU0MiwiaXNzIjoiU3RlbGxvcmEuQXBpIiwiYXVkIjoiU3RlbGxvcmEuQ2xpZW50cyJ9.bDJrssqTlh1g68CbDANFhaxyQyDo1-dNqu3Sw-vFzWs
+
+### після виходу з тим самим токеном: очікується 401
+GET {{baseUrl}}/api/health/auth
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJlZWM4ZjE5OS1jZjQ5LTQzZjktYTdkNi00NDYyMzUzODMwMTIiLCJzaWQiOiI3NzM3Yzc4My01MWFiLTQzMzktOTU1My03YTY0Y2E5NWFkOWEiLCJqdGkiOiJhNWE1MjFjMC1kMzExLTQzMzctOWI4OS04N2ViNzIwM2MyMzgiLCJuYmYiOjE3OTMxOTk5NDIsImV4cCI6MTc5MzIwMzU0MiwiaXNzIjoiU3RlbGxvcmEuQXBpIiwiYXVkIjoiU3RlbGxvcmEuQ2xpZW50cyJ9.bDJrssqTlh1g68CbDANFhaxyQyDo1-dNqu3Sw-vFzWs
+
+### вихід без токена очікується 401
+POST {{baseUrl}}/api/auth/logout
+
+### cвій профіль очікується 200
+GET {{baseUrl}}/api/users/me
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJlZWM4ZjE5OS1jZjQ5LTQzZjktYTdkNi00NDYyMzUzODMwMTIiLCJzaWQiOiIyNWUyOTljNC1iOTA0LTQ4NTItYTYzYy02OTA0ZDU0ODliNzMiLCJqdGkiOiI1OTA2Mzk1OC1mYzEzLTQyYmYtOGNiNS0wM2RlZWVjMjYxNmUiLCJuYmYiOjE3OTMyMDEwNjgsImV4cCI6MTc5MzIwNDY2OCwiaXNzIjoiU3RlbGxvcmEuQXBpIiwiYXVkIjoiU3RlbGxvcmEuQ2xpZW50cyJ9.tDQ0W_jOoUv7axJYQuFFBLXws--0GS7Y-ORtcyhsBBU
+
+### без токена очікується 401
+GET {{baseUrl}}/api/users/me
+
+### зміна імені очікується 200
+PUT {{baseUrl}}/api/users/me
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJlZWM4ZjE5OS1jZjQ5LTQzZjktYTdkNi00NDYyMzUzODMwMTIiLCJzaWQiOiI0MTFmZjI4NC1lZDE3LTRiMzAtYjFlZS05YTY4NmVmNWQ1ZGMiLCJqdGkiOiJhYTE1MGYxNy1iMjY0LTQ1ZTMtYTJiOC1jYTEzOWY4ZTgyYzAiLCJuYmYiOjE3OTMyMDI3NzcsImV4cCI6MTc5MzIwNjM3NywiaXNzIjoiU3RlbGxvcmEuQXBpIiwiYXVkIjoiU3RlbGxvcmEuQ2xpZW50cyJ9.jhBf5id7XG9upXOVJHBnCYlNBCR0pPFLhAvGRMdwUFw
+Content-Type: application/json
+
+{
+  "displayName": "Max Updated",
+  "email": "max.test@example.com"
+}
+
+###
+GET {{baseUrl}}/api/users/me
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJlZWM4ZjE5OS1jZjQ5LTQzZjktYTdkNi00NDYyMzUzODMwMTIiLCJzaWQiOiI0MTFmZjI4NC1lZDE3LTRiMzAtYjFlZS05YTY4NmVmNWQ1ZGMiLCJqdGkiOiJhYTE1MGYxNy1iMjY0LTQ1ZTMtYTJiOC1jYTEzOWY4ZTgyYzAiLCJuYmYiOjE3OTMyMDI3NzcsImV4cCI6MTc5MzIwNjM3NywiaXNzIjoiU3RlbGxvcmEuQXBpIiwiYXVkIjoiU3RlbGxvcmEuQ2xpZW50cyJ9.jhBf5id7XG9upXOVJHBnCYlNBCR0pPFLhAvGRMdwUFw
+
+### зміна email з поточним паролем очікується 200
+PUT {{baseUrl}}/api/users/me
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJlZWM4ZjE5OS1jZjQ5LTQzZjktYTdkNi00NDYyMzUzODMwMTIiLCJzaWQiOiI0MTFmZjI4NC1lZDE3LTRiMzAtYjFlZS05YTY4NmVmNWQ1ZGMiLCJqdGkiOiJhYTE1MGYxNy1iMjY0LTQ1ZTMtYTJiOC1jYTEzOWY4ZTgyYzAiLCJuYmYiOjE3OTMyMDI3NzcsImV4cCI6MTc5MzIwNjM3NywiaXNzIjoiU3RlbGxvcmEuQXBpIiwiYXVkIjoiU3RlbGxvcmEuQ2xpZW50cyJ9.jhBf5id7XG9upXOVJHBnCYlNBCR0pPFLhAvGRMdwUFw
+Content-Type: application/json
+
+{
+  "displayName": "Max Updated",
+  "email": "max.updated@example.com",
+  "currentPassword": "TestPassword-2026!"
+}
+
+### оновлення часового поясу
+PUT {{baseUrl}}/api/users/me
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJlZWM4ZjE5OS1jZjQ5LTQzZjktYTdkNi00NDYyMzUzODMwMTIiLCJzaWQiOiIwZWViY2VkYS03MmRkLTQ2NTQtODdkZC00ZmVjN2M1MzdmMWYiLCJqdGkiOiJmMDVmYzYxYi0yYmRhLTRiODYtYjM0Ny0wNTAyZTEyNTMwODYiLCJuYmYiOjE3OTMyMDM1NDMsImV4cCI6MTc5MzIwNzE0MywiaXNzIjoiU3RlbGxvcmEuQXBpIiwiYXVkIjoiU3RlbGxvcmEuQ2xpZW50cyJ9.xfSrwZPcpd_vFj3RXm8OcOega_8Lr6785q3ITJNLxU8
+Content-Type: application/json
+
+{
+  "displayName": "Max",
+  "email": "max.updated@example.com",
+  "timeZone": "Europe/Prague"
+}
