@@ -19,17 +19,28 @@ public sealed class FocusSessionsController(AppDbContext db) : ControllerBase
         Points = s.FinishedAtUtc != null ? s.ElapsedSeconds / 1500 : 0
     };
     [HttpPost("start")]
-    public async Task<IActionResult> Start(StartRequest request, CancellationToken ct)
+    public Task<IActionResult> Start(StartRequest request, CancellationToken ct)
+        => StartCore(request, standalone: false, ct: ct);
+
+    [HttpPost("start-standalone")]
+    public Task<IActionResult> StartStandalone(CancellationToken ct)
+        => StartCore(new StartRequest(null, null), standalone: true, ct: ct);
+
+    private async Task<IActionResult> StartCore(StartRequest request, bool standalone, CancellationToken ct)
     {
         if (!Guid.TryParse(User.FindFirst("sub")?.Value, out var uid)) return Unauthorized();
-        if (request.TaskId.HasValue == request.GoalId.HasValue) return BadRequest("Select exactly one task or goal.");
+        if (!standalone && request.TaskId.HasValue == request.GoalId.HasValue) return BadRequest("Select exactly one task or goal.");
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await UserMutationLock.AcquireAsync(db, uid, ct);
         if (await db.FocusSessions.AnyAsync(x => x.UserId == uid && x.FinishedAtUtc == null, ct)) return Conflict("An unfinished session already exists.");
-        int? category = request.TaskId is Guid taskId
-            ? await db.Tasks.Where(x => x.Id == taskId && x.UserId == uid).Select(x => (int?)x.CategoryId).SingleOrDefaultAsync(ct)
-            : await db.Goals.Where(x => x.Id == request.GoalId && x.UserId == uid).Select(x => (int?)x.CategoryId).SingleOrDefaultAsync(ct);
-        if (category is null) return NotFound();
+        int? category = null;
+        if (!standalone)
+        {
+            category = request.TaskId is Guid taskId
+                ? await db.Tasks.Where(x => x.Id == taskId && x.UserId == uid).Select(x => (int?)x.CategoryId).SingleOrDefaultAsync(ct)
+                : await db.Goals.Where(x => x.Id == request.GoalId && x.UserId == uid).Select(x => (int?)x.CategoryId).SingleOrDefaultAsync(ct);
+            if (category is null) return NotFound();
+        }
         var now = DateTime.UtcNow;
         var session = new FocusSession { UserId = uid, TaskId = request.TaskId, GoalId = request.GoalId, CategoryId = category, StartedAtUtc = now, RunningSinceUtc = now };
         db.FocusSessions.Add(session);
