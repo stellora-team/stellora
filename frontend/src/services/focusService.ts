@@ -1,5 +1,4 @@
 import { ApiError, authenticatedRequest } from './authService';
-import { uk } from '../locales/uk';
 
 export type FocusTargetKind = 'task' | 'goal' | 'none';
 
@@ -59,7 +58,7 @@ type Loose = Record<string, unknown>;
 export const NO_FOCUS_TARGET: FocusTarget = {
   kind: 'none',
   id: 'none',
-  title: uk.focus.noTarget,
+  title: 'Без прив’язки',
   sphere: null,
 };
 
@@ -78,19 +77,19 @@ const SPHERES = [
   'harmony',
 ];
 const CATEGORY_TO_SPHERE: Record<string, string> = {
-  [uk.categories.study]: 'study',
-  [uk.categories.work]: 'work',
-  [uk.categories.teamWork]: 'work',
-  [uk.categories.growth]: 'growth',
-  [uk.categories.health]: 'health',
+  Навчання: 'study',
+  Робота: 'work',
+  'Командна робота': 'work',
+  Саморозвиток: 'growth',
+  'Здоров’я': 'health',
   "Здоров'я": 'health',
-  [uk.categories.harmony]: 'harmony',
   Особисте: 'harmony',
   Відпочинок: 'hobby',
-  [uk.categories.finance]: 'finance',
-  [uk.categories.home]: 'home',
-  [uk.categories.relations]: 'relations',
-  [uk.categories.hobby]: 'hobby',
+  Фінанси: 'finance',
+  Побут: 'home',
+  Стосунки: 'relations',
+  Хобі: 'hobby',
+  Гармонія: 'harmony',
 };
 const RESTORE_DURATIONS = [25, 45, 60, 90, 120];
 const MAX_RESTORE_AGE_MS = 3 * 60 * 60 * 1000;
@@ -297,6 +296,17 @@ async function listRows(): Promise<Loose[]> {
   return rows;
 }
 
+async function fetchRow(id: string): Promise<Loose | null> {
+  try {
+    const payload = await authenticatedRequest<unknown>(
+      `/api/focus-sessions/${encodeURIComponent(id)}`,
+    );
+    return isRecord(payload) ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
 function post(path: string): Promise<unknown> {
   return authenticatedRequest<unknown>(path, { method: 'POST' });
 }
@@ -333,13 +343,18 @@ export function startFocus(target: FocusTarget, durationMin: number): ActiveFocu
 
   pendingStart = (async () => {
     try {
-      const response = await authenticatedRequest<unknown>('/api/focus-sessions/start', {
-        method: 'POST',
-        body: JSON.stringify({
-          taskId: target.kind === 'task' ? target.id : null,
-          goalId: target.kind === 'goal' ? target.id : null,
-        }),
-      });
+      const response =
+        target.kind === 'none'
+          ? await authenticatedRequest<unknown>('/api/focus-sessions/start-standalone', {
+              method: 'POST',
+            })
+          : await authenticatedRequest<unknown>('/api/focus-sessions/start', {
+              method: 'POST',
+              body: JSON.stringify({
+                taskId: target.kind === 'task' ? target.id : null,
+                goalId: target.kind === 'goal' ? target.id : null,
+              }),
+            });
       const serverId =
         readId(response) ?? (await locateStartedSession(target, session.startedAt));
       const current = readActiveFocus();
@@ -477,7 +492,7 @@ function resolveTarget(row: Loose, lookup?: FocusLookup): FocusTarget {
   return {
     kind,
     id,
-    title: typeof title === 'string' && title ? title : uk.focus.title,
+    title: typeof title === 'string' && title ? title : 'Фокус-сесія',
     sphere: null,
     categoryId: Number.isFinite(categoryId) ? categoryId : null,
   };
@@ -563,22 +578,33 @@ export async function reconcileFocus(lookup?: FocusLookup): Promise<ActiveFocusS
   await flushPending();
   const local = readActiveFocus();
 
-  let rows: Loose[];
-  try {
-    rows = await listRows();
-  } catch {
+  if (local?.serverId) {
+    const row = await fetchRow(local.serverId);
+    if (row && !isActiveRow(row) && !finishing) {
+      writeActive(null);
+      return null;
+    }
     return local;
   }
 
   if (local) {
-    if (local.serverId) {
-      const row = rows.find((item) => rowId(item) === local.serverId);
-      if (row && !isActiveRow(row) && !finishing) {
-        writeActive(null);
-        return null;
+    try {
+      const serverId = await locateStartedSession(local.target, local.startedAt);
+      const current = readActiveFocus();
+      if (serverId && current && current.startedAt === local.startedAt && !current.serverId) {
+        writeActive({ ...current, serverId });
       }
+    } catch {
+      return local;
     }
-    return local;
+    return readActiveFocus();
+  }
+
+  let rows: Loose[];
+  try {
+    rows = await listRows();
+  } catch {
+    return null;
   }
 
   const excluded = new Set([

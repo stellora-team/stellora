@@ -1,8 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNotifications } from '../components/useNotifications';
-import Sidebar, { type SidebarPage } from '../components/Sidebar';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import './FocusPage.css';
 import logoIcon from '../assets/icons/logo.svg';
+import NotificationCenter from '../components/NotificationCenter';
 import { authenticatedRequest } from '../services/authService';
 import { fetchAllGoals, fetchAllTasks } from '../services/homeService';
 import {
@@ -19,18 +18,28 @@ import {
   type FocusHistoryRecord as SessionRecord,
   type FocusTarget as Target,
 } from '../services/focusService';
-import { uk } from '../locales/uk';
+
+type NavId =
+  | 'home'
+  | 'goals'
+  | 'planner'
+  | 'habits'
+  | 'focus'
+  | 'space'
+  | 'statistics'
+  | 'daily'
+  | 'profile';
 
 const CATEGORIES: { id: string; name: string }[] = [
-  { id: 'health', name: uk.categories.health },
-  { id: 'study', name: uk.categories.study },
-  { id: 'work', name: uk.categories.work },
-  { id: 'growth', name: uk.categories.growth },
-  { id: 'relations', name: uk.categories.relations },
-  { id: 'finance', name: uk.categories.finance },
-  { id: 'home', name: uk.categories.home },
-  { id: 'hobby', name: uk.categories.hobby },
-  { id: 'harmony', name: uk.categories.harmony },
+  { id: 'health', name: 'Здоров’я' },
+  { id: 'study', name: 'Навчання' },
+  { id: 'work', name: 'Робота' },
+  { id: 'growth', name: 'Саморозвиток' },
+  { id: 'relations', name: 'Стосунки' },
+  { id: 'finance', name: 'Фінанси' },
+  { id: 'home', name: 'Побут' },
+  { id: 'hobby', name: 'Хобі' },
+  { id: 'harmony', name: 'Гармонія' },
 ];
 
 const STARS_PER_CONSTELLATION = 30;
@@ -48,6 +57,7 @@ interface ConstellationProgress {
 
 const pointsFor = (_type: 'focus', minutes: number) => Math.floor(minutes / 25);
 
+type IconName = 'home' | 'goals' | 'planner' | 'habits' | 'focus' | 'space' | 'statistics' | 'daily' | 'user';
 type Tab = 'timer' | 'history';
 type Phase = 'idle' | 'running' | 'paused' | 'completed';
 type TargetKind = Target['kind'];
@@ -58,7 +68,7 @@ interface CompletedInfo {
 }
 
 interface FocusProps {
-  onNavigate?: (id: SidebarPage) => void;
+  onNavigate?: (id: NavId) => void;
 }
 
 const DURATIONS = [25, 45, 60] as const;
@@ -76,22 +86,89 @@ const SPHERE_DOT: Record<string, string> = {
 };
 
 const CATEGORY_TO_SPHERE: Record<string, string> = {
-  [uk.categories.study]: 'study',
-  [uk.categories.work]: 'work',
-  [uk.categories.teamWork]: 'work',
-  [uk.categories.growth]: 'growth',
-  [uk.categories.health]: 'health',
+  'Навчання': 'study',
+  'Робота': 'work',
+  'Командна робота': 'work',
+  'Саморозвиток': 'growth',
+  'Здоров’я': 'health',
   'Здоров\'я': 'health',
-  [uk.categories.harmony]: 'harmony',
   'Особисте': 'harmony',
   'Відпочинок': 'hobby',
-  [uk.categories.finance]: 'finance',
-  [uk.categories.home]: 'home',
-  [uk.categories.relations]: 'relations',
-  [uk.categories.hobby]: 'hobby',
+  'Фінанси': 'finance',
+  'Побут': 'home',
 };
 
-const NONE_TARGET: Target = { kind: 'none', id: 'none', title: uk.focus.noTarget, sphere: null };
+const NONE_TARGET: Target = { kind: 'none', id: 'none', title: 'Без прив’язки', sphere: null };
+
+const NAV_ITEMS: { id: NavId; label: string; icon: IconName }[] = [
+  { id: 'home', label: 'Головна', icon: 'home' },
+  { id: 'goals', label: 'Цілі', icon: 'goals' },
+  { id: 'planner', label: 'Планувальник', icon: 'planner' },
+  { id: 'habits', label: 'Звички', icon: 'habits' },
+  { id: 'focus', label: 'Фокус', icon: 'focus' },
+  { id: 'space', label: 'Космос', icon: 'space' },
+  { id: 'statistics', label: 'Статистика', icon: 'statistics' },
+  { id: 'daily', label: 'Щоденник', icon: 'daily' },
+];
+
+const CUT = { stroke: '#0b0b29' } as const;
+
+const NAV_ICONS: Record<IconName, ReactNode> = {
+  home: <path d="M12 2.5 2.5 10.5V21a1 1 0 0 0 1 1H9v-6h6v6h5.5a1 1 0 0 0 1-1V10.5z" fill="currentColor" stroke="none" />,
+  goals: (
+    <>
+      <path d="M2 4h7a3 3 0 0 1 3 3v14a2.5 2.5 0 0 0-2.5-2.5H2z" fill="currentColor" stroke="none" />
+      <path d="M22 4h-7a3 3 0 0 0-3 3v14a2.5 2.5 0 0 1 2.5-2.5H22z" fill="currentColor" stroke="none" />
+    </>
+  ),
+  planner: (
+    <>
+      <path d="M9 2h6a1 1 0 0 1 1 1v1h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V3a1 1 0 0 1 1-1z" fill="currentColor" stroke="none" />
+      <path d="M8 11h8M8 15.5h8" style={CUT} />
+    </>
+  ),
+  habits: (
+    <>
+      <circle cx="12" cy="12" r="10" fill="currentColor" stroke="none" />
+      <path d="m8 12.5 2.8 2.8L16 9.5" style={CUT} strokeWidth="2.2" />
+    </>
+  ),
+  focus: (
+    <>
+      <path d="M21.2 15.9A10 10 0 1 1 8 2.8" />
+      <path d="M22 12A10 10 0 0 0 12 2v10z" fill="currentColor" />
+    </>
+  ),
+  space: <path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z" fill="currentColor" stroke="none" />,
+  statistics: (
+    <>
+      <rect x="3" y="12" width="4" height="9" rx="1" fill="currentColor" stroke="none" />
+      <rect x="10" y="3" width="4" height="18" rx="1" fill="currentColor" stroke="none" />
+      <rect x="17" y="8" width="4" height="13" rx="1" fill="currentColor" stroke="none" />
+    </>
+  ),
+  daily: (
+    <>
+      <rect x="3.5" y="4.5" width="17" height="16" rx="2.5" />
+      <path d="M8 2.5v4M16 2.5v4" />
+      <path d="m8.8 13.2 2.4 2.4 4.2-4.4" />
+    </>
+  ),
+  user: (
+    <>
+      <circle cx="12" cy="7.5" r="4.5" fill="currentColor" stroke="none" />
+      <path d="M3.5 21a8.5 8.5 0 0 1 17 0z" fill="currentColor" stroke="none" />
+    </>
+  ),
+};
+
+function NavIcon({ name, className }: { name: IconName; className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {NAV_ICONS[name]}
+    </svg>
+  );
+}
 
 const SPARKLE_PATH = 'M12 0C12.7 7.4 16.6 11.3 24 12C16.6 12.7 12.7 16.6 12 24C11.3 16.6 7.4 12.7 0 12C7.4 11.3 11.3 7.4 12 0Z';
 
@@ -471,10 +548,10 @@ function plural(n: number, one: string, few: string, many: string): string {
 
 const sphereName = (id: string | null) => (id ? CATEGORIES.find((c) => c.id === id)?.name ?? '' : '');
 
-const kindLabel = (k: TargetKind) => (k === 'goal' ? uk.navigation.goals : uk.common.tasks);
+const kindLabel = (k: TargetKind) => (k === 'goal' ? 'Ціль' : 'Завдання');
 
 const subtitleOf = (kind: TargetKind, sphere: string | null) =>
-  kind === 'none' ? uk.focus.independentSession : `${kindLabel(kind)} · ${sphereName(sphere)}`;
+  kind === 'none' ? 'Самостійна сесія' : `${kindLabel(kind)} · ${sphereName(sphere)}`;
 
 function Dot({ sphere, kind, size = 12 }: { sphere: string | null; kind: TargetKind; size?: number }) {
   if (kind === 'none' || !sphere) {
@@ -490,7 +567,6 @@ function tint(sphere: string | null): string {
 }
 
 export default function FocusPage({ onNavigate }: FocusProps) {
-  const { notifyError } = useNotifications();
   const initial = useMemo(() => readActiveFocus(), []);
   const [tab, setTab] = useState<Tab>('timer');
   const [phase, setPhase] = useState<Phase>(initial ? (initial.pausedAt ? 'paused' : 'running') : 'idle');
@@ -502,7 +578,6 @@ export default function FocusPage({ onNavigate }: FocusProps) {
   const [session, setSession] = useState<ActiveSession | null>(initial);
   const [now, setNow] = useState(() => Date.now());
   const [history, setHistory] = useState<SessionRecord[]>([]);
-  const [targetsError, setTargetsError] = useState('');
   const [done, setDone] = useState<CompletedInfo | null>(null);
 
   const finishing = useRef(false);
@@ -538,7 +613,6 @@ export default function FocusPage({ onNavigate }: FocusProps) {
         goals: rawGoals.map((i) => toTarget(i, 'goal', cats)),
       };
       setTargets(next);
-      setTargetsError('');
       if (!readActiveFocus()) {
         setTarget((cur) => {
           const all = [...next.tasks, ...next.goals];
@@ -546,10 +620,8 @@ export default function FocusPage({ onNavigate }: FocusProps) {
           return next.tasks[0] ?? next.goals[0] ?? NONE_TARGET;
         });
       }
-    } catch (error) {
-      setTargetsError(
-        error instanceof Error ? error.message : 'Не вдалося завантажити завдання та цілі.',
-      );
+    } catch {
+      return;
     }
   }, []);
 
@@ -616,14 +688,12 @@ export default function FocusPage({ onNavigate }: FocusProps) {
           setDone({ record, progress });
           setPhase('completed');
         }
-      } catch (error) {
-        notifyError(error instanceof Error ? error.message : 'Не вдалося завершити фокус-сесію.');
       } finally {
         finishing.current = false;
       }
       void refreshHistory();
     },
-    [notifyError, refreshHistory],
+    [refreshHistory],
   );
 
   useEffect(() => {
@@ -672,10 +742,10 @@ export default function FocusPage({ onNavigate }: FocusProps) {
 
   const badge =
     phase === 'paused'
-      ? { cls: 'is-paused', text: uk.states.paused }
+      ? { cls: 'is-paused', text: 'На паузі' }
       : phase === 'running'
-        ? { cls: 'is-running', text: uk.states.running }
-        : { cls: 'is-idle', text: uk.states.ready };
+        ? { cls: 'is-running', text: 'У процесі' }
+        : { cls: 'is-idle', text: 'Готовий до початку' };
 
   const sorted = useMemo(
     () => [...history].sort((a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()),
@@ -696,20 +766,47 @@ export default function FocusPage({ onNavigate }: FocusProps) {
           <img className="focus-brand-star" src={logoIcon} alt="" />
           <span>Stellora</span>
         </a>
+        <div className="focus-header-actions">
+          <NotificationCenter onOpen={(page) => onNavigate?.(page)} />
+          <button type="button" className="focus-profile-btn" aria-label="Профіль" onClick={() => onNavigate?.('profile')}>
+            <NavIcon name="user" className="focus-profile-btn-icon" />
+          </button>
+        </div>
       </header>
 
       <div className="focus-shell">
-        <Sidebar activePage="focus" onNavigate={onNavigate} />
+        <aside className="focus-sidebar" aria-label="Головне меню">
+          <nav className="focus-nav">
+            {NAV_ITEMS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`focus-nav-item${item.id === 'focus' ? ' is-active' : ''}`}
+                aria-current={item.id === 'focus' ? 'page' : undefined}
+                onClick={() => {
+                  if (item.id !== 'focus') onNavigate?.(item.id);
+                }}
+              >
+                <NavIcon name={item.icon} className="focus-nav-icon" />
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+          <button type="button" className="focus-nav-item focus-profile" onClick={() => onNavigate?.('profile')}>
+            <NavIcon name="user" className="focus-nav-icon" />
+            <span>Профіль</span>
+          </button>
+        </aside>
 
         <section className="focus-main">
           <div className="focus-head">
             <h1 className="focus-title">
-              <span>{uk.focus.title}</span>
+              <span>Фокус-сесія</span>
               <Sparkle className="focus-title-star is-big" />
               <Sparkle className="focus-title-star is-small" />
             </h1>
-            <p className="focus-subtitle">{uk.focus.subtitle}</p>
-            <div className="focus-tabs" role="tablist" aria-label={uk.focus.sections}>
+            <p className="focus-subtitle">Зосередься на важливому та рухайся до своїх цілей</p>
+            <div className="focus-tabs" role="tablist" aria-label="Розділи фокусу">
               <button
                 type="button"
                 role="tab"
@@ -718,7 +815,7 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                 onClick={() => setTab('timer')}
               >
                 <TimerTabIcon className="focus-tab-icon" />
-                <span>{uk.focus.timer}</span>
+                <span>Таймер</span>
               </button>
               <button
                 type="button"
@@ -731,23 +828,14 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                 }}
               >
                 <HistoryTabIcon className="focus-tab-icon is-history" />
-                <span>{uk.focus.history}</span>
+                <span>Історія</span>
               </button>
             </div>
           </div>
 
-          {targetsError && (
-            <div className="focus-load-error" role="alert">
-              <span>{targetsError}</span>
-              <button type="button" onClick={() => void refreshTargets()}>
-                Спробувати ще раз
-              </button>
-            </div>
-          )}
-
           {tab === 'timer' ? (
             <div className="focus-grid">
-              <section className={`focus-panel${phase === 'completed' ? ' is-done' : ''}`} aria-label={uk.focus.timer}>
+              <section className={`focus-panel${phase === 'completed' ? ' is-done' : ''}`} aria-label="Таймер">
                 <Starfield />
                 {phase === 'completed' && done ? (
                   <>
@@ -756,22 +844,22 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                       <CheckIcon color="#4ADE80" width={2} className="focus-done-check-icon" />
                     </div>
                     <div className="focus-done-time">{fmtClock(done.record.durationMin * 60)}</div>
-                    <h2 className="focus-done-title">{uk.focus.sessionComplete}</h2>
-                    <p className="focus-done-text">{uk.focus.completedDescription}</p>
+                    <h2 className="focus-done-title">Фокус-сесію завершено!</h2>
+                    <p className="focus-done-text">Ти приділив час важливій справі. Чудова робота!</p>
                     <div className="focus-done-stats">
                       <div className="focus-done-stat">
-                        <strong className="is-accent">{done.record.durationMin} {uk.focus.minuteUnit}</strong>
-                        <span>{uk.focus.duration}</span>
+                        <strong className="is-accent">{done.record.durationMin} хв</strong>
+                        <span>Тривалість</span>
                       </div>
                       <div className="focus-done-stat">
                         <strong className="is-gain">+{done.record.xp} XP</strong>
-                        <span>{uk.focus.constellation}</span>
+                        <span>Для сузір’я</span>
                       </div>
                     </div>
                     <div className="focus-done-task">
                       <Dot sphere={done.record.sphere} kind={done.record.kind} size={10} />
                       {done.record.kind === 'none' ? (
-                        <b>{uk.focus.selfSession}</b>
+                        <b>Самостійна сесія</b>
                       ) : (
                         <>
                           <span>{kindLabel(done.record.kind)}:</span>
@@ -783,7 +871,7 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                 ) : (
                   <>
                     <Ring variant="timer" fraction={fraction} />
-                    <div className="focus-time-label">{active ? uk.focus.remaining : `${uk.focus.duration} ${duration} ${uk.focus.minuteUnit}`}</div>
+                    <div className="focus-time-label">{active ? 'Залишилось' : `Тривалість ${duration} хв`}</div>
                     <div className={`focus-time${phase === 'paused' ? ' is-paused' : ''}`} aria-live="off">
                       {active ? fmtClock(remainingSec) : fmtClock(duration * 60)}
                     </div>
@@ -802,18 +890,18 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                       {phase === 'idle' && (
                         <button type="button" className="focus-btn is-primary is-wide" onClick={start}>
                           <PlayIcon className="focus-btn-play" />
-                          <span>{uk.focus.start}</span>
+                          <span>Розпочати</span>
                         </button>
                       )}
                       {phase === 'running' && (
                         <>
                           <button type="button" className="focus-btn is-outline" onClick={pause}>
                             <PauseIcon className="focus-btn-pause" />
-                            <span>{uk.focus.pause}</span>
+                            <span>Пауза</span>
                           </button>
                           <button type="button" className="focus-btn is-danger" onClick={() => setConfirmOpen(true)}>
                             <StopIcon className="focus-btn-stop" />
-                            <span>{uk.focus.finish}</span>
+                            <span>Завершити</span>
                           </button>
                         </>
                       )}
@@ -821,11 +909,11 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                         <>
                           <button type="button" className="focus-btn is-primary" onClick={resume}>
                             <PlayIcon className="focus-btn-play" />
-                            <span>{uk.focus.resume}</span>
+                            <span>Продовжити</span>
                           </button>
                           <button type="button" className="focus-btn is-danger" onClick={() => setConfirmOpen(true)}>
                             <StopIcon className="focus-btn-stop" />
-                            <span>{uk.focus.finish}</span>
+                            <span>Завершити</span>
                           </button>
                         </>
                       )}
@@ -838,7 +926,7 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                 {phase === 'completed' && done ? (
                   <>
                     <section className="focus-card is-session">
-                      <h3 className="focus-card-title">{uk.focus.activity}</h3>
+                      <h3 className="focus-card-title">Активність сесії</h3>
                       <div className="focus-activity">
                         <Dot sphere={done.record.sphere} kind={done.record.kind} size={12} />
                         <div>
@@ -849,7 +937,7 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                     </section>
                     {doneSphere && (
                       <section className="focus-card is-sphere">
-                        <h3 className="focus-card-title">{uk.focus.constellationTitle} {sphereName(doneSphere)}</h3>
+                        <h3 className="focus-card-title">Сузір’я {sphereName(doneSphere)}</h3>
                         <span className="focus-xp-pill">+{done.record.xp} XP</span>
                         <div className="focus-bar">
                           <i
@@ -860,24 +948,24 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                           />
                         </div>
                         <p className="focus-sphere-lit">
-                          {doneLit} / {doneTotal} {uk.focus.litStars}
+                          {doneLit} / {doneTotal} зірок запалено
                         </p>
                         <p className="focus-sphere-next">
                           {doneFull
-                            ? uk.focus.constellationComplete
-                            : `${uk.focus.pointsToNext} — ${donePts} ${plural(donePts, ...uk.focus.pointCount)}`}
+                            ? 'Сузір’я завершено'
+                            : `До наступної зірки — ${donePts} ${plural(donePts, 'бал', 'бали', 'балів')}`}
                         </p>
                       </section>
                     )}
                     <button type="button" className="focus-new" onClick={newSession}>
                       <PlusIcon className="focus-new-icon" />
-                      <span>{uk.focus.newSession}</span>
+                      <span>Нова фокус-сесія</span>
                     </button>
                   </>
                 ) : (
                   <>
                     <section className="focus-card is-target">
-                      <h3 className="focus-card-title">{uk.focus.focusOn}</h3>
+                      <h3 className="focus-card-title">На чому зосередимося?</h3>
                       <div className="focus-select" ref={selectRef}>
                         <button
                           type="button"
@@ -898,7 +986,7 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                         </button>
                         {menuOpen && !active && (
                           <div className="focus-menu" role="listbox">
-                            {tasks.length > 0 && <div className="focus-menu-label">{uk.common.tasks.toLocaleUpperCase('uk-UA')}</div>}
+                            {tasks.length > 0 && <div className="focus-menu-label">ЗАВДАННЯ</div>}
                             {tasks.map((t) => (
                               <button
                                 key={`t-${t.id}`}
@@ -916,7 +1004,7 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                                 {target.id === t.id && target.kind === t.kind && <CheckIcon className="focus-menu-check" />}
                               </button>
                             ))}
-                            {goals.length > 0 && <div className="focus-menu-label">{uk.navigation.goals.toLocaleUpperCase('uk-UA')}</div>}
+                            {goals.length > 0 && <div className="focus-menu-label">ЦІЛІ</div>}
                             {goals.map((g) => (
                               <button
                                 key={`g-${g.id}`}
@@ -947,8 +1035,8 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                             >
                               <Dot sphere={null} kind="none" />
                               <span>
-                                {uk.focus.noTarget}
-                                <small>{uk.focus.noLinkPoints}</small>
+                                Без прив’язки
+                                <small>Сесія не додає балів до сузір’їв</small>
                               </span>
                               {target.kind === 'none' && <CheckIcon className="focus-menu-check" />}
                             </button>
@@ -958,8 +1046,8 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                     </section>
 
                     <section className="focus-card is-duration">
-                      <h3 className="focus-card-title">{uk.focus.sessionDuration}</h3>
-                      {active && <span className="focus-card-note">{uk.focus.unavailableDuringSession}</span>}
+                      <h3 className="focus-card-title">Тривалість сесії</h3>
+                      {active && <span className="focus-card-note">Недоступно під час сесії</span>}
                       <div className="focus-durations">
                         {DURATIONS.map((d) => (
                           <button
@@ -970,7 +1058,7 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                             aria-pressed={(active ? session?.durationMin : duration) === d}
                             onClick={() => setDuration(d)}
                           >
-                            {d} {uk.focus.minuteUnit}
+                            {d} хв
                           </button>
                         ))}
                       </div>
@@ -978,14 +1066,14 @@ export default function FocusPage({ onNavigate }: FocusProps) {
 
                     {active && session && (
                       <section className="focus-card is-current">
-                        <h3 className="focus-card-title">{uk.focus.currentSession}</h3>
+                        <h3 className="focus-card-title">Поточна сесія</h3>
                         <dl className="focus-rows">
                           <div>
-                            <dt>{uk.focus.startTime}</dt>
+                            <dt>Початок</dt>
                             <dd>{fmtHm(session.startedAt)}</dd>
                           </div>
                           <div>
-                            <dt>{uk.focus.endTime}</dt>
+                            <dt>Завершення</dt>
                             <dd>
                               {phase === 'paused'
                                 ? '—'
@@ -993,8 +1081,8 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                             </dd>
                           </div>
                           <div>
-                            <dt>{uk.focus.earned}</dt>
-                            <dd>{sessionXp > 0 ? `+${sessionXp} XP · ${sphereName(sessionTarget.sphere)}` : uk.focus.noXp}</dd>
+                            <dt>Нарахування</dt>
+                            <dd>{sessionXp > 0 ? `+${sessionXp} XP · ${sphereName(sessionTarget.sphere)}` : 'Без XP'}</dd>
                           </div>
                         </dl>
                       </section>
@@ -1002,15 +1090,15 @@ export default function FocusPage({ onNavigate }: FocusProps) {
 
                     {phase === 'idle' && todayList.length > 0 && (
                       <section className="focus-card is-today">
-                        <h3 className="focus-card-title">{uk.focus.todayFocus}</h3>
+                        <h3 className="focus-card-title">Сьогодні у фокусі</h3>
                         <div className="focus-today">
                           <div>
                             <strong>{todayList.length}</strong>
-                            <span>{plural(todayList.length, ...uk.focus.sessionCount)}</span>
+                            <span>{plural(todayList.length, 'сесія', 'сесії', 'сесій')}</span>
                           </div>
                           <div>
                             <strong>{todayMinutes}</strong>
-                            <span>{plural(todayMinutes, ...uk.focus.minuteCount)}</span>
+                            <span>{plural(todayMinutes, 'хвилина', 'хвилини', 'хвилин')}</span>
                           </div>
                           <div>
                             <strong>+{todayXp}</strong>
@@ -1025,10 +1113,11 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                         <Sparkle className="focus-tip-star" />
                       </span>
                       <div>
-                        <strong>{uk.focus.smallStep}</strong>
+                        <strong>Маленький крок</strong>
                         <p>
-                          {uk.focus.avoidDistractions}
+                          Вимкни відволікання та присвяти
                           <br />
+                          цей час одній справі.
                         </p>
                       </div>
                     </section>
@@ -1037,27 +1126,27 @@ export default function FocusPage({ onNavigate }: FocusProps) {
               </aside>
             </div>
           ) : (
-            <section className="focus-history" aria-label={uk.focus.historyTitle}>
-              <h2 className="focus-history-title">{uk.focus.historyTitle}</h2>
+            <section className="focus-history" aria-label="Історія фокус-сесій">
+              <h2 className="focus-history-title">Історія фокус-сесій</h2>
               {sorted.length === 0 ? (
                 <div className="focus-empty">
                   <div className="focus-empty-icon">
                     <ClockIcon className="focus-empty-clock" />
                   </div>
-                  <h3>{uk.focus.noHistory}</h3>
-                  <p>{uk.focus.emptyHistoryDescription}</p>
+                  <h3>Тут поки немає фокус-сесій</h3>
+                  <p>Розпочни свою першу фокус-сесію, і після завершення вона з’явиться в історії.</p>
                   <button type="button" className="focus-btn is-primary focus-empty-btn" onClick={() => setTab('timer')}>
                     <PlayIcon className="focus-btn-play" />
-                    <span>{uk.focus.goToTimer}</span>
+                    <span>Перейти до таймера</span>
                   </button>
                 </div>
               ) : (
                 <>
                   <div className="focus-history-cols" aria-hidden="true">
-                    <span>{uk.focus.activityHeading}</span>
-                    <span>{uk.focus.dateTime}</span>
-                    <span>{uk.focus.statusHeading}</span>
-                    <span>{uk.focus.durationHeading}</span>
+                    <span>АКТИВНІСТЬ</span>
+                    <span>ДАТА І ЧАС</span>
+                    <span>СТАТУС</span>
+                    <span>ТРИВАЛІСТЬ</span>
                     <span>XP</span>
                   </div>
                   <ul className="focus-history-list">
@@ -1084,9 +1173,9 @@ export default function FocusPage({ onNavigate }: FocusProps) {
                           ) : (
                             <i className="focus-status-dot" />
                           )}
-                          <span>{h.status === 'completed' ? uk.goals.completedStatus : uk.focus.earlyFinish}</span>
+                          <span>{h.status === 'completed' ? 'Завершено' : 'Достроково завершено'}</span>
                         </span>
-                        <span className="focus-history-dur">{h.elapsedMin} {uk.focus.minuteUnit}</span>
+                        <span className="focus-history-dur">{h.elapsedMin} хв</span>
                         <span className={`focus-history-xp${h.xp > 0 ? ' is-plus' : ''}`}>
                           {h.xp > 0 ? `+${h.xp}` : h.xp} XP
                         </span>
@@ -1109,36 +1198,40 @@ export default function FocusPage({ onNavigate }: FocusProps) {
           }}
         >
           <div className="focus-modal" role="dialog" aria-modal="true" aria-labelledby="focus-modal-title">
-            <button type="button" className="focus-modal-close" aria-label={uk.focus.closeConfirmation} onClick={() => setConfirmOpen(false)}>
+            <button type="button" className="focus-modal-close" aria-label="Закрити" onClick={() => setConfirmOpen(false)}>
               <CloseIcon className="focus-modal-close-icon" />
             </button>
             <span className="focus-modal-icon">
               <WarningIcon className="focus-modal-warning" />
             </span>
             <h2 id="focus-modal-title" className="focus-modal-title">
-              {uk.focus.finishConfirmation}
+              Завершити фокус-сесію?
             </h2>
             <p className="focus-modal-text">
-              {uk.focus.earlyFinishWarning}
+              Ти ще не завершив запланований час. Якщо
+              <br />
+              завершити сесію зараз, XP за неповний
+              <br />
+              25-хвилинний інтервал не буде нараховано.
             </p>
             <div className="focus-modal-info">
               <div>
-                <span>{uk.focus.elapsed}</span>
+                <span>Минуло</span>
                 <strong>
-                  {Math.floor(confirmSec / 60)} {uk.focus.minuteUnit} {confirmSec % 60} {uk.focus.secondUnit}
+                  {Math.floor(confirmSec / 60)} хв {confirmSec % 60} с
                 </strong>
               </div>
               <div>
-                <span>{uk.focus.xpEarned}</span>
+                <span>Зароблено XP</span>
                 <strong className={confirmXp > 0 ? 'is-gain' : 'is-amber'}>{confirmXp} XP</strong>
               </div>
             </div>
             <div className="focus-modal-actions">
               <button type="button" className="focus-modal-btn is-keep" autoFocus onClick={() => setConfirmOpen(false)}>
-                {uk.focus.resume}
+                Продовжити
               </button>
               <button type="button" className="focus-modal-btn is-stop" onClick={() => void finish(true)}>
-                {uk.focus.finish}
+                Завершити
               </button>
             </div>
           </div>

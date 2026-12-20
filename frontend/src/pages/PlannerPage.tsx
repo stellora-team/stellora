@@ -20,6 +20,11 @@ import {
   type CalendarHabit,
   type ScheduledTask,
 } from '../services/homeService';
+import {
+  ensureTaskReminders,
+  removeTaskReminders,
+  syncTaskReminder,
+} from '../services/reminderService';
 import './PlannerPage.css';
 import logoIcon from '../assets/icons/logo.svg';
 import bannerImage from '../assets/images/planner-banner.png';
@@ -116,11 +121,13 @@ const taskApi = {
 
   async create(input: TaskInput, categories: ApiCategory[]): Promise<Task> {
     const created = await createScheduledTask(input, categories);
+    await syncTaskReminder(created.id, created.date, created.time, created.done);
     return toPlannerTask(created);
   },
 
   async update(task: Task, input: TaskInput, categories: ApiCategory[]): Promise<Task> {
     const updated = await updateScheduledTask(toScheduledTask(task), input, categories);
+    await syncTaskReminder(updated.id, updated.date, updated.time, task.done);
     return toPlannerTask({ ...updated, done: task.done });
   },
 
@@ -129,6 +136,7 @@ const taskApi = {
   },
 
   async remove(id: string): Promise<void> {
+    await removeTaskReminders(id);
     await deleteApiTask(id);
   },
 };
@@ -403,6 +411,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
         if (cancelled) return;
         setTasks(result.tasks);
         setCategories(result.categories);
+        void ensureTaskReminders(result.tasks);
         setReady(true);
         setError('');
         setTaskLoadFailed(false);
@@ -518,6 +527,7 @@ export default function Planner({ onNavigate, userId }: PlannerProps) {
 
     try {
       await taskApi.setDone(task.id, updated.done);
+      void syncTaskReminder(task.id, task.date, task.time, updated.done);
       setError('');
     } catch (cause) {
       setTasks((current) => current.map((item) => (item.id === task.id ? task : item)));
