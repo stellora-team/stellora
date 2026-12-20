@@ -23,6 +23,12 @@ import com.stellora.mobile.ui.screens.NotesScreen
 import com.stellora.mobile.viewmodel.NoteViewModel
 import com.stellora.mobile.ui.screens.StatsScreen
 import com.stellora.mobile.viewmodel.StatViewModel
+import com.stellora.mobile.ui.screens.GoalDetailsScreen
+import com.stellora.mobile.ui.screens.SpaceScreen
+import com.stellora.mobile.viewmodel.SpaceViewModel
+import com.stellora.mobile.ui.screens.ConstellationDetailScreen
+import com.stellora.mobile.ui.screens.FocusScreen
+import com.stellora.mobile.viewmodel.FocusViewModel
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,6 +40,10 @@ class MainActivity : ComponentActivity() {
                 val profileViewModel: ProfileViewModel = viewModel()
                 val statViewModel: StatViewModel = viewModel()
 
+                val spaceViewModel: SpaceViewModel = viewModel()
+
+                val focusViewModel: FocusViewModel = viewModel()
+
                 val tokenManager = remember { TokenManager(this) }
 
                 var registeredName by remember { mutableStateOf("") }
@@ -44,9 +54,11 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf(if (tokenManager.isLoggedIn()) "main" else "login")
                 }
 
-                if (tokenManager.isLoggedIn()) {
-                    mainViewModel.loadUserProfile(this)
-                    profileViewModel.loadUserProfile(this)
+                LaunchedEffect(tokenManager.isLoggedIn()) {
+                    if (tokenManager.isLoggedIn()) {
+                        mainViewModel.loadUserProfile(this@MainActivity)
+                        profileViewModel.loadUserProfile(this@MainActivity)
+                    }
                 }
 
                 when (currentScreen) {
@@ -117,6 +129,9 @@ class MainActivity : ComponentActivity() {
                             onStatsClick = {
                                 currentScreen = "stats_screen"
                             },
+                            onFocusClick = {
+                                currentScreen = "focus_screen"
+                            },
                             onBackClick = {
                                 finish()
                             }
@@ -161,11 +176,33 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    "focus_screen" -> {
+                        FocusScreen(
+                            focusViewModel = focusViewModel,
+                            onProfileClick = { currentScreen = "profile" },
+                            onHomeClick = { currentScreen = "main" },
+                            onJournalClick = { currentScreen = "journal_screen" },
+                            onCheckClick = { currentScreen = "check_screen" },
+                            onSpaceClick = { currentScreen = "space_screen" },
+                            onPlannerClick = { currentScreen = "planner_screen" },
+                            onStatsClick = { currentScreen = "stats_screen" }
+                        )
+                    }
+
                     "task_screen" -> {
                         SimpleSectionScreen(title = "Розділ: Нове завдання", onBackClick = { currentScreen = "main" })
                     }
                     "goal_screen" -> {
-                        SimpleSectionScreen(title = "Розділ: Нова ціль", onBackClick = { currentScreen = "main" })
+                        GoalDetailsScreen(
+                            onBackToGoals = { currentScreen = "main" },
+                            onProfileClick = { currentScreen = "profile" },
+                            onHomeClick = { currentScreen = "main" },
+                            onJournalClick = { currentScreen = "notes_screen" },
+                            onCheckClick = { currentScreen = "planner_screen" },
+                            onSpaceClick = { currentScreen = "space_screen" },
+                            onPlannerClick = { currentScreen = "planner_screen" },
+                            onStatsClick = { currentScreen = "stats_screen" }
+                        )
                     }
                     "habit_screen" -> {
                         SimpleSectionScreen(title = "Розділ: Нова звичка", onBackClick = { currentScreen = "main" })
@@ -198,7 +235,36 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     "space_screen" -> {
-                        SimpleSectionScreen(title = "Розділ: Мій космос", onBackClick = { currentScreen = "main" })
+                        SpaceScreen(
+                            spaceViewModel = spaceViewModel,
+                            onProfileClick = { currentScreen = "profile" },
+                            onHomeClick = { currentScreen = "main" },
+                            onJournalClick = { currentScreen = "journal_screen" },
+                            onCheckClick = { currentScreen = "check_screen" },
+                            onPlannerClick = { currentScreen = "planner_screen" },
+                            onGoalClick = { currentScreen = "goal_screen" },
+                            onStatsClick = { currentScreen = "stats_screen" },
+                            onConstellationOpen = { constellationId ->
+                                spaceViewModel.selectConstellation(constellationId)
+                                currentScreen = "constellation_detail"
+                            }
+                        )
+                    }
+
+                    "constellation_detail" -> {
+                        val selected = spaceViewModel.selectedConstellation
+                        ConstellationDetailScreen(
+                            constellation = selected,
+                            onBackClick = { currentScreen = "space_screen" },
+                            onProfileClick = { currentScreen = "profile" },
+                            onHomeClick = { currentScreen = "main" },
+                            onJournalClick = { currentScreen = "journal_screen" },
+                            onCheckClick = { currentScreen = "check_screen" },
+                            onSpaceClick = { currentScreen = "space_screen" },
+                            onPlannerClick = { currentScreen = "planner_screen" },
+                            onGoalClick = { currentScreen = "goal_screen" },
+                            onStatsClick = { currentScreen = "stats_screen" }
+                        )
                     }
                     "journal_screen" -> {
                         val noteViewModel: NoteViewModel = viewModel()
@@ -244,6 +310,11 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
+
+                    "goal_details" -> GoalDetailsScreen(
+                        onBackToGoals = { currentScreen = "main" },
+                        onProfileClick = { currentScreen = "profile" }
+                    )
                 }
             }
         }

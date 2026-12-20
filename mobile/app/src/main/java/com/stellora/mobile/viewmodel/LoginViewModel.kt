@@ -49,6 +49,9 @@ class LoginViewModel : ViewModel() {
 
                     if (response.isSuccessful && response.body() != null) {
                         val loginResponse = response.body()!!
+
+                        Log.d("STELLORA_JWT", "Bearer ${loginResponse.accessToken}")
+
                         isSuccess = true
 
                         val tokenManager = com.stellora.mobile.data.TokenManager(context)

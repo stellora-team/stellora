@@ -52,10 +52,14 @@ class ProfileViewModel : ViewModel() {
 
     val availableTimezones = timeZoneMapping.keys.toList()
 
-    val completedTasksCount: Int = 12
-    val successTasksCount: Int = 8
-    val activeHabitsCount: Int = 5
-    val focusHoursCount: Int = 24
+    var completedTasksCount by mutableStateOf(0)
+        private set
+    var successTasksCount by mutableStateOf(0)
+        private set
+    var activeHabitsCount by mutableStateOf(0)
+        private set
+    var focusHoursCount by mutableStateOf(0)
+        private set
     var registrationDate: String = ""
     private var originalEmail = ""
 
@@ -180,11 +184,48 @@ class ProfileViewModel : ViewModel() {
 
                             }
                         }
+                        loadProfileStats("Bearer $token")
                     }
                 }
             } catch (e: Exception) {
 
             }
+        }
+    }
+
+    private suspend fun loadProfileStats(bearer: String) {
+        try {
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val toCal = java.util.Calendar.getInstance()
+            val toDate = sdf.format(toCal.time)
+            val fromCal = (toCal.clone() as java.util.Calendar).apply {
+                add(java.util.Calendar.DAY_OF_YEAR, -30)
+            }
+            val fromDate = sdf.format(fromCal.time)
+
+            val api = RetrofitClient.apiService
+            val tasksResp = api.getTaskStatistics(bearer, fromDate, toDate, null)
+            if (tasksResp.isSuccessful && tasksResp.body() != null) {
+                val body = tasksResp.body()!!
+                val dist = body.statusDistribution
+                completedTasksCount = if (dist != null) {
+                    dist.notStarted + dist.inProgress + dist.completed
+                } else {
+                    body.totalCompletions
+                }
+                successTasksCount = body.totalCompletions
+            }
+
+            val habitsResp = api.getHabitStatistics(bearer, fromDate, toDate, null)
+            if (habitsResp.isSuccessful && habitsResp.body() != null) {
+                activeHabitsCount = habitsResp.body()!!.days.sumOf { it.completedCount }
+            }
+
+            val focusResp = api.getFocusStatistics(bearer, fromDate, toDate, null)
+            if (focusResp.isSuccessful && focusResp.body() != null) {
+                focusHoursCount = focusResp.body()!!.totalSeconds / 3600
+            }
+        } catch (_: Exception) {
         }
     }
 }

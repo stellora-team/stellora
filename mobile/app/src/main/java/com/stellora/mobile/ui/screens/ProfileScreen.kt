@@ -241,13 +241,13 @@ fun ProfileScreen(
                             ActivityCard(
                                 count = viewModel.completedTasksCount.toString(),
                                 title = "Задач",
-                                subtitle = "● ${viewModel.successTasksCount} виконано",
+                                subtitle = "● За місяць",
                                 iconRes = R.drawable.ic_focus_task
                             )
                             ActivityCard(
                                 count = viewModel.activeHabitsCount.toString(),
                                 title = "Звички",
-                                subtitle = "● 4 активні",
+                                subtitle = "● За місяць",
                                 iconRes = R.drawable.ic_habit_check
                             )
                             ActivityCard(

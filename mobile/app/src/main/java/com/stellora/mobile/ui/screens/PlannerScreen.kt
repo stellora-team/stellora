@@ -490,9 +490,10 @@ fun CalendarSection(viewModel: PlannerViewModel) {
                                 fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal,
                                 color = if (calDay.isCurrentMonth) Color(0xFFF7F3FF) else Color(0xFF766A95)
                             )
-                            //if (hasTask) {
-                            //    Text(text = "+", fontSize = 10.sp, color = Color(0xFFC44DD9), lineHeight = 8.sp)
-                            //}
+                            val hasTask = viewModel.hasTasksOnDay(calDay.dayNum, calDay.month)
+                            if (hasTask) {
+                                Text(text = "+", fontSize = 10.sp, color = Color(0xFFC44DD9), lineHeight = 8.sp)
+                            }
                         }
                     }
                 }

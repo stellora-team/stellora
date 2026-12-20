@@ -1,18 +1,24 @@
 package com.stellora.mobile.viewmodel
 
 import android.content.Context
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.stellora.mobile.data.TokenManager
-import com.stellora.mobile.data.model.HabitRequest
+import com.stellora.mobile.data.model.CategoryResponse
+import com.stellora.mobile.data.model.CreateTaskRequest
+import com.stellora.mobile.data.model.TaskApiDto
+import com.stellora.mobile.data.model.UpdateTaskRequest
+import com.stellora.mobile.data.model.UpdateTaskStatusRequest
 import com.stellora.mobile.data.remote.RetrofitClient
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
 import java.util.Calendar
-import com.stellora.mobile.data.model.CategoryResponse
-import android.util.Log
+import java.util.Locale
+import java.util.TimeZone
 
 data class TaskItem(
     val id: String,
@@ -39,20 +45,20 @@ class PlannerViewModel : ViewModel() {
 
     var selectedCategoryId by mutableStateOf(1)
         private set
-    private val apiService = RetrofitClient.apiService
 
+    private val apiService = RetrofitClient.apiService
     private val taskTimeCache = mutableMapOf<String, String>()
 
-
     private fun getAuthToken(context: Context): String? {
-        val tokenManager = TokenManager(context)
-        val token = tokenManager.getToken()
-        Log.d("PlannerViewModel", "Token retrieved: ${if (token.isNullOrBlank()) "ПУСТИЙ АБО NULL" else "Є ТОКЕН (довжина: ${token.length})"}")
+        val token = TokenManager(context).getToken()
+        Log.d(
+            "PlannerViewModel",
+            "Token retrieved: ${if (token.isNullOrBlank()) "ПУСТИЙ АБО NULL" else "Є ТОКЕН (довжина: ${token.length})"}"
+        )
         return if (!token.isNullOrBlank()) "Bearer $token" else null
     }
 
     private val todayCalendar = Calendar.getInstance()
-
     private var currentYear = todayCalendar.get(Calendar.YEAR)
     private var currentMonth = todayCalendar.get(Calendar.MONTH)
 
@@ -84,22 +90,23 @@ class PlannerViewModel : ViewModel() {
     fun loadCategories(context: Context) {
         viewModelScope.launch {
             try {
-                Log.d("PlannerViewModel", "Починаємо завантаження категорій...")
                 val authHeader = getAuthToken(context) ?: return@launch
-
                 val response = apiService.getCategories(authHeader)
-                Log.d("PlannerViewModel", "Відповідь категорій: код ${response.code()}, успішно: ${response.isSuccessful}")
-
                 if (response.isSuccessful && response.body() != null) {
                     categories = response.body()!!
                     if (categories.isNotEmpty() && !categories.any { it.id == selectedCategoryId }) {
                         selectedCategoryId = categories.first().id
                     }
+                    allTasks = allTasks.map { task ->
+                        val catId = categories.find { it.name == task.category }?.id
+                        val resolvedName = if (catId != null) task.category else categories.firstOrNull()?.name ?: task.category
+                        task.copy(category = resolvedName)
+                    }
                 } else {
-                    Log.e("PlannerViewModel", "Помилка сервера при завантаженні категорій: ${response.code()}")
+                    Log.e("PlannerViewModel", "Помилка категорій: ${response.code()}")
                 }
             } catch (e: Exception) {
-                Log.e("PlannerViewModel", "Виняток при завантаженні категорій: ${e.localizedMessage}", e)
+                Log.e("PlannerViewModel", "Виняток категорій: ${e.localizedMessage}", e)
             }
         }
     }
@@ -117,56 +124,29 @@ class PlannerViewModel : ViewModel() {
     }
 
     fun loadCalendarData(context: Context) {
+        loadTasks(context)
+    }
+
+    fun loadTasks(context: Context) {
         viewModelScope.launch {
             isLoading = true
             errorMessage = null
             try {
                 val authHeader = getAuthToken(context) ?: return@launch
-
-                val tempCal = Calendar.getInstance().apply { set(currentYear, currentMonth, 1) }
-                val maxDays = tempCal.getActualMaximum(Calendar.DAY_OF_MONTH)
-
-                val formattedMonth = String.format("%02d", currentMonth + 1)
-                val fromDate = "$currentYear-$formattedMonth-01"
-                val toDate = "$currentYear-$formattedMonth-$maxDays"
-
-                val response = apiService.getCalendar(authHeader, fromDate, toDate)
+                val response = apiService.getTasks(
+                    token = authHeader,
+                    page = 1,
+                    pageSize = 100
+                )
                 if (response.isSuccessful && response.body() != null) {
-                    val calendarResponse = response.body()!!
-                    val loadedTasks = mutableListOf<TaskItem>()
-
-                    calendarResponse.days.forEach { dayData ->
-                        val dateParts = dayData.date.split('-')
-                        val year = dateParts.getOrNull(0)?.toIntOrNull() ?: currentYear
-                        val month = (dateParts.getOrNull(1)?.toIntOrNull() ?: 1) - 1
-                        val day = dateParts.getOrNull(2)?.toIntOrNull() ?: 1
-
-                        dayData.habits.forEach { habit ->
-                            val timeStr = taskTimeCache[habit.id] ?: "12:00"
-
-                            val catName = categories.find { it.id == habit.categoryId }?.name ?: "Загальна"
-
-                            loadedTasks.add(
-                                TaskItem(
-                                    id = habit.id,
-                                    title = habit.title,
-                                    category = catName,
-                                    time = timeStr,
-                                    isDone = habit.isCompleted,
-                                    year = year,
-                                    month = month,
-                                    day = day
-                                )
-                            )
-                        }
-                    }
-                    allTasks = loadedTasks
-                    Log.d("PlannerViewModel", "Календар успішно завантажено. Завдань: ${allTasks.size}")
+                    val items = response.body()!!.items
+                    allTasks = items.map { dto -> dto.toTaskItem() }
+                    Log.d("PlannerViewModel", "Завантажено задач: ${allTasks.size}")
                 } else {
-                    errorMessage = "Помилка завантаження: ${response.code()}"
+                    errorMessage = "Помилка завантаження задач: ${response.code()}"
                 }
             } catch (e: Exception) {
-                Log.e("PlannerViewModel", "Помилка мережі у loadCalendarData: ${e.localizedMessage}", e)
+                Log.e("PlannerViewModel", "Помилка мережі у loadTasks: ${e.localizedMessage}", e)
                 errorMessage = "Помилка мережі: ${e.localizedMessage}"
             } finally {
                 isLoading = false
@@ -174,12 +154,92 @@ class PlannerViewModel : ViewModel() {
         }
     }
 
+    private fun TaskApiDto.toTaskItem(): TaskItem {
+        val cal = parseIsoToLocalCalendar(deadlineUtc ?: createdAtUtc)
+        val year = cal.get(Calendar.YEAR)
+        val month = cal.get(Calendar.MONTH)
+        val day = cal.get(Calendar.DAY_OF_MONTH)
+
+        val cachedTime = taskTimeCache[id]
+        val parsedTime = String.format(
+            "%02d:%02d",
+            cal.get(Calendar.HOUR_OF_DAY),
+            cal.get(Calendar.MINUTE)
+        )
+        val time = cachedTime ?: extractTimeFromDescription(description) ?: parsedTime
+
+        val catName = categories.find { it.id == categoryId }?.name ?: "Загальна"
+        val isDone = status.equals("Completed", ignoreCase = true) ||
+                status.equals("Done", ignoreCase = true) ||
+                status.equals("Виконано", ignoreCase = true) ||
+                progress >= 100
+
+        return TaskItem(
+            id = id,
+            title = title,
+            category = catName,
+            time = time,
+            isDone = isDone,
+            year = year,
+            month = month,
+            day = day
+        )
+    }
+
+    private fun extractTimeFromDescription(description: String?): String? {
+        if (description.isNullOrBlank()) return null
+        val match = Regex("""\b([01]\d|2[0-3]):[0-5]\d\b""").find(description)
+        return match?.value
+    }
+
+    private fun parseIsoToLocalCalendar(iso: String?): Calendar {
+        val cal = Calendar.getInstance()
+        if (iso.isNullOrBlank()) return cal
+
+        val patterns = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSSSSSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'",
+            "yyyy-MM-dd'T'HH:mm:ssXXX"
+        )
+        for (pattern in patterns) {
+            try {
+                val sdf = SimpleDateFormat(pattern, Locale.US).apply {
+                    timeZone = TimeZone.getTimeZone("UTC")
+                }
+                val date = sdf.parse(iso)
+                if (date != null) {
+                    cal.time = date
+                    return cal
+                }
+            } catch (_: Exception) { }
+        }
+        return cal
+    }
+
+    private fun toDeadlineUtc(day: Int, month: Int, year: Int, time: String): String {
+        val parts = time.split(':')
+        val hour = parts.getOrNull(0)?.toIntOrNull() ?: 12
+        val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
+
+        val localCal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, year)
+            set(Calendar.MONTH, month)
+            set(Calendar.DAY_OF_MONTH, day)
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
+        return sdf.format(localCal.time)
+    }
+
     fun getCalendarDays(): List<CalendarDay> {
         val daysList = mutableListOf<CalendarDay>()
-
-        val tempCal = Calendar.getInstance().apply {
-            set(currentYear, currentMonth, 1)
-        }
+        val tempCal = Calendar.getInstance().apply { set(currentYear, currentMonth, 1) }
 
         val firstDayOfWeek = tempCal.get(Calendar.DAY_OF_WEEK)
         val startOffset = (firstDayOfWeek + 5) % 7
@@ -190,7 +250,14 @@ class PlannerViewModel : ViewModel() {
         }
         val daysInPrevMonth = prevMonthCal.getActualMaximum(Calendar.DAY_OF_MONTH)
         for (i in startOffset - 1 downTo 0) {
-            daysList.add(CalendarDay(daysInPrevMonth - i, prevMonthCal.get(Calendar.MONTH), prevMonthCal.get(Calendar.YEAR), false))
+            daysList.add(
+                CalendarDay(
+                    daysInPrevMonth - i,
+                    prevMonthCal.get(Calendar.MONTH),
+                    prevMonthCal.get(Calendar.YEAR),
+                    false
+                )
+            )
         }
 
         val daysInCurrentMonth = tempCal.getActualMaximum(Calendar.DAY_OF_MONTH)
@@ -206,7 +273,6 @@ class PlannerViewModel : ViewModel() {
                 daysList.add(CalendarDay(i, nextMonthVal, nextYearVal, false))
             }
         }
-
         return daysList
     }
 
@@ -226,7 +292,6 @@ class PlannerViewModel : ViewModel() {
 
     fun onDaySelected(day: Int, month: Int, isCurrentMonth: Boolean) {
         if (!isCurrentMonth) return
-
         if (selectedDay == day && selectedMonth == month) {
             selectedDay = null
             selectedMonth = null
@@ -241,34 +306,28 @@ class PlannerViewModel : ViewModel() {
     }
 
     fun toggleTaskCompletion(context: Context, taskId: String) {
-        val targetDay = selectedDay
-        val targetMonth = selectedMonth
-
-        val task = allTasks.find {
-            it.id == taskId &&
-                    (targetDay == null || it.day == targetDay) &&
-                    it.month == targetMonth
-        } ?: allTasks.find { it.id == taskId } ?: return
-
+        val task = allTasks.find { it.id == taskId } ?: return
         val newDoneState = !task.isDone
 
         allTasks = allTasks.map { t ->
-            if (t.id == taskId && t.day == task.day && t.month == task.month && t.year == task.year) {
-                t.copy(isDone = newDoneState)
-            } else {
-                t
-            }
+            if (t.id == taskId) t.copy(isDone = newDoneState) else t
         }
 
         viewModelScope.launch {
             try {
                 val authHeader = getAuthToken(context) ?: return@launch
-                if (newDoneState) {
-                    apiService.completeHabitToday(authHeader, taskId)
-                } else {
-                    apiService.uncompleteHabitToday(authHeader, taskId)
+                val statusStr = if (newDoneState) "Completed" else "Pending"
+                val response = apiService.updateTaskStatus(
+                    token = authHeader,
+                    id = taskId,
+                    request = UpdateTaskStatusRequest(status = statusStr)
+                )
+                if (!response.isSuccessful) {
+                    Log.e("PlannerViewModel", "Помилка статусу задачі: ${response.code()}")
+                    loadTasks(context)
                 }
             } catch (e: Exception) {
+                Log.e("PlannerViewModel", "Виняток статусу задачі", e)
             }
         }
     }
@@ -283,7 +342,7 @@ class PlannerViewModel : ViewModel() {
         updateMonthYearString()
         selectedDay = null
         selectedMonth = null
-        loadCalendarData(context)
+        loadTasks(context)
     }
 
     fun nextMonth(context: Context) {
@@ -296,72 +355,70 @@ class PlannerViewModel : ViewModel() {
         updateMonthYearString()
         selectedDay = null
         selectedMonth = null
-        loadCalendarData(context)
+        loadTasks(context)
     }
 
     fun hasTasksOnDay(day: Int, month: Int): Boolean {
         return allTasks.any { it.day == day && it.month == month && it.year == currentYear }
     }
 
-    fun addTask(context: Context, title: String, categoryId: Int, time: String, day: Int, month: Int, year: Int) {
+    fun addTask(
+        context: Context,
+        title: String,
+        categoryId: Int,
+        time: String,
+        day: Int,
+        month: Int,
+        year: Int
+    ) {
         viewModelScope.launch {
             try {
-                val cal = Calendar.getInstance().apply {
-                    set(year, month, day)
-                }
-                val javaDayOfWeek = cal.get(Calendar.DAY_OF_WEEK)
-                val backendDayOfWeek = if (javaDayOfWeek == Calendar.SUNDAY) 7 else javaDayOfWeek - 1
-
                 val authHeader = getAuthToken(context) ?: return@launch
-
-                val request = HabitRequest(
+                val request = CreateTaskRequest(
                     title = title,
                     description = "Час: $time",
                     categoryId = categoryId,
-                    scheduledDays = listOf(backendDayOfWeek)
+                    goalId = null,
+                    deadlineUtc = toDeadlineUtc(day, month, year, time)
                 )
-
-                val response = apiService.createHabit(authHeader, request)
-
+                val response = apiService.createTask(authHeader, request)
                 if (response.isSuccessful && response.body() != null) {
                     val created = response.body()!!
                     taskTimeCache[created.id] = time
-
-                    Log.d("PlannerViewModel", "Таску успішно створено! ID: ${created.id}, Час: $time")
-                    loadCalendarData(context)
+                    loadTasks(context)
                 } else {
-                    val errorBody = response.errorBody()?.string()
-                    Log.e("PlannerViewModel", "Помилка створення: ${response.code()}, Текст: $errorBody")
+                    Log.e("PlannerViewModel", "Помилка створення задачі: ${response.code()} ${response.errorBody()?.string()}")
                 }
             } catch (e: Exception) {
-                Log.e("PlannerViewModel", "Виняток при додаванні справи: ${e.localizedMessage}", e)
+                Log.e("PlannerViewModel", "Виняток створення задачі", e)
             }
         }
     }
 
-    fun updateTask(context: Context, taskId: String, newTitle: String, newTime: String, categoryId: Int, day: Int, month: Int, year: Int) {
+    fun updateTask(
+        context: Context,
+        taskId: String,
+        newTitle: String,
+        newTime: String,
+        categoryId: Int,
+        day: Int,
+        month: Int,
+        year: Int
+    ) {
         viewModelScope.launch {
             try {
                 val authHeader = getAuthToken(context) ?: return@launch
-
-                val cal = Calendar.getInstance().apply {
-                    set(year, month, day)
-                }
-                val javaDayOfWeek = cal.get(Calendar.DAY_OF_WEEK)
-                val backendDayOfWeek = if (javaDayOfWeek == Calendar.SUNDAY) 7 else javaDayOfWeek - 1
-
-                val request = HabitRequest(
+                val request = UpdateTaskRequest(
                     title = newTitle,
                     description = "Час: $newTime",
                     categoryId = categoryId,
-                    scheduledDays = listOf(backendDayOfWeek)
+                    goalId = null,
+                    deadlineUtc = toDeadlineUtc(day, month, year, newTime)
                 )
-
-                val response = apiService.updateHabit(authHeader, taskId, request)
-
+                val response = apiService.updateTask(authHeader, taskId, request)
                 if (response.isSuccessful) {
                     taskTimeCache[taskId] = newTime
-                    loadCalendarData(context)
+                    loadTasks(context)
                 } else {
                     errorMessage = "Помилка оновлення: ${response.code()}"
                 }
@@ -378,10 +435,9 @@ class PlannerViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val authHeader = getAuthToken(context) ?: return@launch
-                val response = apiService.deleteHabit(authHeader, taskId)
-
+                val response = apiService.deleteTask(authHeader, taskId)
                 if (response.isSuccessful) {
-                    loadCalendarData(context)
+                    loadTasks(context)
                 }
             } catch (e: Exception) {
                 errorMessage = "Не вдалося видалити: ${e.localizedMessage}"

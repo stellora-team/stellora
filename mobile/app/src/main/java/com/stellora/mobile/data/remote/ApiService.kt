@@ -149,6 +149,92 @@ interface ApiService {
         @Path("id") id: String
     ): Response<Unit>
 
+    @GET("/api/goals")
+    suspend fun getGoals(
+        @Header("Authorization") token: String,
+        @Query("page") page: Int = 1,
+        @Query("pageSize") pageSize: Int = 20,
+        @Query("status") status: Int? = null,
+        @Query("categoryId") categoryId: Int? = null
+    ): Response<GoalsPageResponse>
+
+    @GET("/api/goals/{id}")
+    suspend fun getGoalById(
+        @Header("Authorization") token: String,
+        @Path("id") id: String
+    ): Response<GoalApiDto>
+
+    @POST("/api/goals")
+    suspend fun createGoal(
+        @Header("Authorization") token: String,
+        @Body request: CreateGoalRequest
+    ): Response<GoalApiDto>
+
+    @PUT("/api/goals/{id}")
+    suspend fun updateGoal(
+        @Header("Authorization") token: String,
+        @Path("id") id: String,
+        @Body request: UpdateGoalRequest
+    ): Response<GoalApiDto>
+
+    @DELETE("/api/goals/{id}")
+    suspend fun deleteGoal(
+        @Header("Authorization") token: String,
+        @Path("id") id: String
+    ): Response<Unit>
+
+    @GET("/api/cosmos")
+    suspend fun getCosmos(
+        @Header("Authorization") token: String
+    ): Response<CosmosResponse>
+
+    @POST("/api/cosmos/sync")
+    suspend fun syncCosmos(
+        @Header("Authorization") token: String
+    ): Response<CosmosResponse>
+
+    @GET("/api/tasks")
+    suspend fun getTasks(
+        @Header("Authorization") token: String,
+        @Query("status") status: String? = null,
+        @Query("categoryId") categoryId: Int? = null,
+        @Query("page") page: Int = 1,
+        @Query("pageSize") pageSize: Int = 20,
+        @Query("goalId") goalId: String? = null
+    ): Response<TasksPageResponse>
+
+    @GET("/api/tasks/{id}")
+    suspend fun getTaskById(
+        @Header("Authorization") token: String,
+        @Path("id") id: String
+    ): Response<TaskApiDto>
+
+    @POST("/api/tasks")
+    suspend fun createTask(
+        @Header("Authorization") token: String,
+        @Body request: CreateTaskRequest
+    ): Response<TaskApiDto>
+
+    @PUT("/api/tasks/{id}")
+    suspend fun updateTask(
+        @Header("Authorization") token: String,
+        @Path("id") id: String,
+        @Body request: UpdateTaskRequest
+    ): Response<TaskApiDto>
+
+    @DELETE("/api/tasks/{id}")
+    suspend fun deleteTask(
+        @Header("Authorization") token: String,
+        @Path("id") id: String
+    ): Response<Unit>
+
+    @PUT("/api/tasks/{id}/status")
+    suspend fun updateTaskStatus(
+        @Header("Authorization") token: String,
+        @Path("id") id: String,
+        @Body request: UpdateTaskStatusRequest
+    ): Response<Unit>
+
     @GET("/api/health")
     suspend fun checkHealth(): Response<Unit>
 
@@ -166,4 +252,69 @@ interface ApiService {
         @Query("categoryId") categoryId: Int?
     ): Response<StatisticsResponse>
 
+    @GET("/api/statistics/tasks")
+    suspend fun getTaskStatistics(
+        @Header("Authorization") token: String,
+        @Query("from") from: String,
+        @Query("to") to: String,
+        @Query("categoryId") categoryId: Int? = null
+    ): Response<TaskStatisticsResponse>
+
+    @GET("/api/statistics/goals")
+    suspend fun getGoalStatistics(
+        @Header("Authorization") token: String,
+        @Query("from") from: String,
+        @Query("to") to: String,
+        @Query("categoryId") categoryId: Int? = null
+    ): Response<GoalStatisticsResponse>
+
+    @GET("/api/statistics/focus")
+    suspend fun getFocusStatistics(
+        @Header("Authorization") token: String,
+        @Query("from") from: String,
+        @Query("to") to: String,
+        @Query("categoryId") categoryId: Int? = null
+    ): Response<FocusStatisticsResponse>
+
+    @POST("api/focus-sessions/start")
+    suspend fun startFocusSession(
+        @Header("Authorization") token: String,
+        @Body request: StartFocusSessionRequest
+    ): Response<FocusSessionDto>
+
+    @POST("api/focus-sessions/start-standalone")
+    suspend fun startStandaloneFocusSession(
+        @Header("Authorization") token: String
+    ): Response<FocusSessionDto>
+
+    @GET("api/focus-sessions/{id}")
+    suspend fun getFocusSessionById(
+        @Header("Authorization") token: String,
+        @Path("id") id: String
+    ): Response<FocusSessionDto>
+
+    @GET("api/focus-sessions")
+    suspend fun getFocusSessions(
+        @Header("Authorization") token: String,
+        @Query("page") page: Int = 1,
+        @Query("pageSize") pageSize: Int = 20
+    ): Response<FocusSessionsPageResponse>
+
+    @POST("api/focus-sessions/{id}/pause")
+    suspend fun pauseFocusSession(
+        @Header("Authorization") token: String,
+        @Path("id") id: String
+    ): Response<FocusSessionDto>
+
+    @POST("api/focus-sessions/{id}/resume")
+    suspend fun resumeFocusSession(
+        @Header("Authorization") token: String,
+        @Path("id") id: String
+    ): Response<FocusSessionDto>
+
+    @POST("api/focus-sessions/{id}/finish")
+    suspend fun finishFocusSession(
+        @Header("Authorization") token: String,
+        @Path("id") id: String
+    ): Response<FocusSessionDto>
 }

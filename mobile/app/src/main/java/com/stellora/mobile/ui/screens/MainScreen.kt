@@ -28,6 +28,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
 
 @Composable
 fun MainScreen(
@@ -41,11 +43,19 @@ fun MainScreen(
     onJournalClick: () -> Unit = {},
     onCheckClick: () -> Unit = {},
     onStatsClick: () -> Unit = {},
+    onFocusClick: () -> Unit = {},
     onBackClick: () -> Unit = {}
 ) {
     val scrollState = rememberScrollState()
 
     var isPopupMenuVisible by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        viewModel.loadUserProfile(context)
+        viewModel.loadTodayMood(context)
+    }
 
     Box(
         modifier = Modifier
@@ -183,11 +193,11 @@ fun MainScreen(
                     .padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                MoodItem("Чудово", R.drawable.mood_happy, StelloraMoodHappy, viewModel.selectedMood == "Чудово") { viewModel.onMoodSelected("Чудово") }
-                MoodItem("Добре", R.drawable.mood_smile, StelloraMoodSmile, viewModel.selectedMood == "Добре") { viewModel.onMoodSelected("Добре") }
-                MoodItem("Нейтрально", R.drawable.mood_neutral, StelloraMoodNeutral, viewModel.selectedMood == "Нейтрально") { viewModel.onMoodSelected("Нейтрально") }
-                MoodItem("Втомлено", R.drawable.mood_tired, StelloraMoodTired, viewModel.selectedMood == "Втомлено") { viewModel.onMoodSelected("Втомлено") }
-                MoodItem("Сумно", R.drawable.mood_sad, StelloraMoodSad, viewModel.selectedMood == "Сумно") { viewModel.onMoodSelected("Сумно") }
+                MoodItem("Чудово", R.drawable.mood_happy, StelloraMoodHappy, viewModel.selectedMood == "Чудово") { viewModel.onMoodSelected(context, "Чудово") }
+                MoodItem("Добре", R.drawable.mood_smile, StelloraMoodSmile, viewModel.selectedMood == "Добре") { viewModel.onMoodSelected(context, "Добре") }
+                MoodItem("Нейтрально", R.drawable.mood_neutral, StelloraMoodNeutral, viewModel.selectedMood == "Нейтрально") { viewModel.onMoodSelected(context, "Нейтрально") }
+                MoodItem("Втомлено", R.drawable.mood_tired, StelloraMoodTired, viewModel.selectedMood == "Втомлено") { viewModel.onMoodSelected(context, "Втомлено") }
+                MoodItem("Сумно", R.drawable.mood_sad, StelloraMoodSad, viewModel.selectedMood == "Сумно") { viewModel.onMoodSelected(context, "Сумно") }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -260,10 +270,10 @@ fun MainScreen(
                         }
 
                         Box(
-                            modifier = Modifier.size(40.dp).clip(CircleShape).clickable { isPopupMenuVisible = false; onNewGoalClick() },
+                            modifier = Modifier.size(40.dp).clip(CircleShape).clickable { isPopupMenuVisible = false; onFocusClick() },
                             contentAlignment = Alignment.Center
                         ) {
-                            Image(painter = painterResource(id = R.drawable.ic_popup_goal), contentDescription = "Ціль", modifier = Modifier.size(24.dp))
+                            Image(painter = painterResource(id = R.drawable.ic_popup_goal), contentDescription = "Фокус", modifier = Modifier.size(24.dp))
                         }
 
                         Box(

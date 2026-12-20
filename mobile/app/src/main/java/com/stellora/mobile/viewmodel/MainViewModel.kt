@@ -9,6 +9,14 @@ import com.stellora.mobile.data.remote.RetrofitClient
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.util.Locale
+import android.content.Context
+import android.util.Log
+import com.stellora.mobile.data.TokenManager
+import com.stellora.mobile.data.model.MoodRequest
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.TimeZone
 
 class MainViewModel : ViewModel() {
     var username by mutableStateOf("username")
@@ -49,8 +57,79 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun onMoodSelected(mood: String) {
+    private fun moodToScore(mood: String): Int? = when (mood) {
+        "Чудово" -> 5
+        "Добре" -> 4
+        "Нейтрально" -> 3
+        "Втомлено" -> 2
+        "Сумно" -> 1
+        else -> null
+    }
+
+    private fun scoreToMood(score: Int): String? = when (score) {
+        5 -> "Чудово"
+        4 -> "Добре"
+        3 -> "Нейтрально"
+        2 -> "Втомлено"
+        1 -> "Сумно"
+        else -> null
+    }
+
+    fun loadTodayMood(context: Context) {
+        viewModelScope.launch {
+            try {
+                val token = TokenManager(context).getToken()
+                if (token.isNullOrBlank()) return@launch
+
+                val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                val todayStr = sdf.format(Date())
+                val cal = Calendar.getInstance()
+                val toDate = sdf.format(cal.time)
+                cal.add(Calendar.DAY_OF_YEAR, -7)
+                val fromDate = sdf.format(cal.time)
+
+                val response = RetrofitClient.apiService.getMoods(
+                    token = "Bearer $token",
+                    from = fromDate,
+                    to = toDate,
+                    page = 1,
+                    pageSize = 30
+                )
+                if (response.isSuccessful && response.body() != null) {
+                    val todayMood = response.body()!!.find { it.recordedOn.startsWith(todayStr) }
+                    if (todayMood != null) {
+                        selectedMood = scoreToMood(todayMood.score)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Помилка loadTodayMood: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    fun onMoodSelected(context: Context, mood: String) {
+        val score = moodToScore(mood) ?: return
+        val previousMood = selectedMood
         selectedMood = mood
+
+        viewModelScope.launch {
+            try {
+                val token = TokenManager(context).getToken()
+                if (token.isNullOrBlank()) return@launch
+
+                val response = RetrofitClient.apiService.updateMoodToday(
+                    token = "Bearer $token",
+                    request = MoodRequest(score = score)
+                )
+                if (!response.isSuccessful) {
+                    Log.e("MainViewModel", "Помилка updateMoodToday: ${response.code()}")
+                    selectedMood = previousMood
+                }
+            } catch (e: Exception) {
+                Log.e("MainViewModel", "Помилка мережі updateMoodToday: ${e.localizedMessage}")
+                selectedMood = previousMood
+            }
+        }
     }
 
     fun logoutUser(context: android.content.Context, onLogoutComplete: () -> Unit) {

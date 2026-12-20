@@ -53,10 +53,13 @@ fun StatsScreen(
         viewModel.loadStatistics(context)
     }
 
-    val isAllCategories = viewModel.selectedCategory == null
     val stats = viewModel.statisticsData
-    val completedCount = stats?.totalCompletions ?: 0
+    val taskStats = viewModel.taskStats
+    val focusStats = viewModel.focusStats
     val selectedCategoryName = viewModel.selectedCategory?.name ?: "Усі категорії"
+
+    val periodFrom = taskStats?.from ?: stats?.from ?: focusStats?.from
+    val periodTo = taskStats?.to ?: stats?.to ?: focusStats?.to
 
     Box(
         modifier = Modifier
@@ -136,7 +139,7 @@ fun StatsScreen(
                         Spacer(modifier = Modifier.height(4.dp))
                         val subtitleText = when {
                             viewModel.isLoading -> "Завантажуємо статистику..."
-                            stats != null -> "${stats.from} — ${stats.to}"
+                            periodFrom != null && periodTo != null -> "$periodFrom — $periodTo"
                             else -> "Дані відсутні"
                         }
                         Text(text = subtitleText, fontSize = 12.sp, color = StelloraSubtextEmail)
@@ -204,34 +207,32 @@ fun StatsScreen(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-            val habitsActiveCount = if (selectedCategoryName == "Навчання") 4 else if (selectedCategoryName == "Саморозвиток") 3 else (stats?.habitsWithCompletions ?: 0)
-            val goalsInProgressCount = if (selectedCategoryName == "Навчання") 2 else if (selectedCategoryName == "Саморозвиток") 3 else 5
-            val focusHoursCount = if (selectedCategoryName == "Навчання") 18 else if (selectedCategoryName == "Саморозвиток") 32 else 24
+            val taskCompletedCount = taskStats?.statusDistribution?.completed
+                ?: taskStats?.totalCompletions
+                ?: 0
+            val habitsActiveCount = stats?.habitsWithCompletions ?: 0
+            val goalsInProgressCount = viewModel.goalProgressItems.size
+            val focusMinutesTotal = (focusStats?.totalSeconds ?: 0) / 60
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                StatSmallCard(value = "$completedCount", label = "Завдання\nвиконано", modifier = Modifier.weight(1f))
+                StatSmallCard(value = "$taskCompletedCount", label = "Завдання\nвиконано", modifier = Modifier.weight(1f))
                 StatSmallCard(value = "$habitsActiveCount", label = "Звички\nактивних", modifier = Modifier.weight(1f))
                 StatSmallCard(value = "$goalsInProgressCount", label = "Цілі\nв процесі", modifier = Modifier.weight(1f))
-                StatSmallCard(value = "$focusHoursCount", label = "Годин фокусу\nцього тижня", modifier = Modifier.weight(1f))
+                StatSmallCard(value = "$focusMinutesTotal хв", label = "Фокус\nза період", modifier = Modifier.weight(1f))
             }
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            val isAllCategories = viewModel.selectedCategory == null
-
-            val completed = if (isAllCategories) 3 else completedCount
-            val inProgress = if (isAllCategories) 1 else (if (completed > 0) 1 else 0)
-            val notStarted = if (isAllCategories) {
-                viewModel.localCreatedCount
-            } else {
-                ((stats?.habits?.size ?: 0) - (stats?.habitsWithCompletions ?: 0)).coerceAtLeast(0) + viewModel.localCreatedCount
-            }
+            val dist = taskStats?.statusDistribution
+            val completed = dist?.completed ?: 0
+            val inProgress = dist?.inProgress ?: 0
+            val notStarted = dist?.notStarted ?: 0
 
             if (completed == 0 && inProgress == 0 && notStarted == 0) {
-                EmptyStateCard(
+                EmptyStatSectionCard(
                     title = "Ще немає завдань",
                     subtitle = "Створіть перше завдання, щоб побачити свій прогрес.",
                     buttonText = "Створити завдання",
@@ -301,47 +302,29 @@ fun StatsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            CardSection(title = "Звички") {
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(130.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    val habitValues = when (selectedCategoryName) {
-                        "Навчання" -> listOf(3, 5, 2, 4, 3, 1, 4)
-                        "Саморозвиток" -> listOf(4, 2, 5, 3, 4, 2, 5)
-                        else -> listOf(8, 7, 11, 8, 7, 6, 5)
-                    }
-                    val days = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд")
-                    val maxHabitValue = (habitValues.maxOrNull() ?: 1).toFloat().coerceAtLeast(1f)
-
-                    days.forEachIndexed { index, dayName ->
-                        val value = habitValues[index]
-                        BarChartItem(
-                            day = dayName,
-                            value = value,
-                            heightFraction = (value.toFloat() / maxHabitValue).coerceIn(0.15f, 1.0f)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            CardSection(title = "Цілі") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    when (selectedCategoryName) {
-                        "Навчання" -> {
-                            GoalProgressItem(title = "Вивчити англійську", progress = 0.8f, percent = "80%")
-                            GoalProgressItem(title = "Здати екзамен з математики", progress = 0.6f, percent = "60%")
-                        }
-                        "Саморозвиток" -> {
-                            GoalProgressItem(title = "Прочитати 12 книг", progress = 0.75f, percent = "75%")
-                            GoalProgressItem(title = "Пройти курс з медіації", progress = 0.5f, percent = "50%")
-                        }
-                        else -> {
-                            GoalProgressItem(title = "Вивчити англійську", progress = 0.7f, percent = "70%")
-                            GoalProgressItem(title = "Підготувати портфоліо", progress = 0.45f, percent = "45%")
+            val habitBars = viewModel.habitBars
+            if (habitBars.isEmpty() || habitBars.all { it.value == 0 }) {
+                EmptyStatSectionCard(
+                    title = "Ще немає звичок",
+                    subtitle = "Додайте звичку та відмічайте виконання. Тут буде регулярність.",
+                    buttonText = "Створити звичку",
+                    imageRes = R.drawable.stat_empty_habits,
+                    onClick = onCreateHabitClick
+                )
+            } else {
+                CardSection(title = "Звички") {
+                    val maxVal = habitBars.maxOf { it.value }.toFloat().coerceAtLeast(1f)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(130.dp),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        habitBars.forEach { bar ->
+                            BarChartItem(
+                                day = bar.label,
+                                value = bar.value,
+                                heightFraction = (bar.value.toFloat() / maxVal).coerceIn(0.1f, 1.0f)
+                            )
                         }
                     }
                 }
@@ -349,26 +332,55 @@ fun StatsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            CardSection(title = "Фокус") {
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(130.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    val focusValues = when (selectedCategoryName) {
-                        "Навчання" -> listOf(30, 60, 45, 90, 50, 20, 40)
-                        "Саморозвиток" -> listOf(40, 30, 60, 75, 45, 50, 35)
-                        else -> listOf(25, 50, 0, 78, 40, 60, 30)
+            val goals = viewModel.goalProgressItems
+            if (goals.isEmpty()) {
+                EmptyStatSectionCard(
+                    title = "Ваші цілі ще попереду",
+                    subtitle = "Створіть першу ціль, щоб побачити свій прогрес.",
+                    buttonText = "Створити ціль",
+                    imageRes = R.drawable.stat_empty_goals,
+                    onClick = onCreateGoalClick
+                )
+            } else {
+                CardSection(title = "Цілі") {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        goals.forEach { goal ->
+                            GoalProgressItem(
+                                title = goal.title,
+                                progress = goal.progressFraction,
+                                percent = goal.percentText
+                            )
+                        }
                     }
-                    val days = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд")
+                }
+            }
 
-                    days.forEachIndexed { index, dayName ->
-                        val value = focusValues[index]
-                        BarChartItem(
-                            day = dayName,
-                            value = value,
-                            heightFraction = (value.toFloat() / 90f).coerceIn(0.1f, 1.0f)
-                        )
+            Spacer(modifier = Modifier.height(16.dp))
+
+            val focusBars = viewModel.focusBars
+            if (focusBars.isEmpty() || focusBars.all { it.value == 0 }) {
+                EmptyStatSectionCard(
+                    title = "Ще немає сесій фокусу",
+                    subtitle = "Почніть першу сесію. Тут з’явиться час зосередженої роботи.",
+                    buttonText = "Почати фокус-сесію",
+                    imageRes = R.drawable.stat_empty_focus,
+                    onClick = onCreateFocusClick
+                )
+            } else {
+                CardSection(title = "Фокус") {
+                    val maxVal = focusBars.maxOf { it.value }.toFloat().coerceAtLeast(1f)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(130.dp),
+                        horizontalArrangement = Arrangement.SpaceAround,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        focusBars.forEach { bar ->
+                            BarChartItem(
+                                day = bar.label,
+                                value = bar.value,
+                                heightFraction = (bar.value.toFloat() / maxVal).coerceIn(0.1f, 1.0f)
+                            )
+                        }
                     }
                 }
             }
@@ -518,48 +530,69 @@ fun GoalProgressItem(title: String, progress: Float, percent: String) {
 }
 
 @Composable
-fun EmptyStateCard(
+fun EmptyStatSectionCard(
     title: String,
     subtitle: String,
     buttonText: String,
     imageRes: Int,
     onClick: () -> Unit
 ) {
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(230.dp)
             .background(StelloraCardDark, RoundedCornerShape(16.dp))
             .border(1.dp, StelloraBorderPurple, RoundedCornerShape(16.dp))
-            .clip(RoundedCornerShape(16.dp))
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
             painter = painterResource(id = imageRes),
             contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(145.dp)
+                .clip(RoundedCornerShape(12.dp)),
             contentScale = ContentScale.Crop
         )
-        Box(modifier = Modifier.fillMaxSize().background(StelloraBackground.copy(alpha = 0.5f)))
-
-        Column(
-            modifier = Modifier.fillMaxSize().padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            text = title,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = StelloraLightText,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = subtitle,
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
+            maxLines = 1,
+            softWrap = false,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            color = StelloraSubtextEmail,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+        Button(
+            onClick = onClick,
+            colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
+            contentPadding = PaddingValues(),
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .background(
+                    Brush.horizontalGradient(listOf(Color(0xFF8B42FF), Color(0xFFC432D6))),
+                    RoundedCornerShape(10.dp)
+                )
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(text = title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = StelloraLightText)
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(text = subtitle, fontSize = 12.sp, color = StelloraSubtextEmail, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
-
-            Button(
-                onClick = onClick,
-                colors = ButtonDefaults.buttonColors(containerColor = StelloraPrimaryPurple),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth().height(40.dp)
-            ) {
-                Text(text = buttonText, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-            }
+            Text(
+                text = buttonText,
+                color = Color.White,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
