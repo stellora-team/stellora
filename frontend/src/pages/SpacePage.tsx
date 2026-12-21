@@ -226,7 +226,7 @@ export const COSMOS_CHANGED = 'stellora:cosmos-changed';
 const DAILY_CAP_PER_CATEGORY: number | null = null;
 
 export function pointsFor(type: CosmosEventType, minutes = 0): number {
-  return type === 'goal' ? 10 : Math.floor(minutes / 25);
+  return type === 'goal' ? 50 : Math.floor(minutes / 25);
 }
 
 
@@ -286,7 +286,7 @@ function serverProgress(category: ApiCosmosCategory | undefined, extra: number):
   if (!current) return Math.max(0, Math.floor(extra));
   const starCount = current.starCount || STARS_PER_CONSTELLATION;
   const required = current.requiredPoints || starCount * POINTS_PER_STAR;
-  const value = Math.min((current.progressValue ?? 0) + extra, required);
+  const value = Math.min(category?.points ?? ((current.progressValue ?? 0) * required / 100), required);
   return Math.max(0, Math.floor((value / required) * MAX_XP));
 }
 

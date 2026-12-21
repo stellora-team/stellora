@@ -1,4 +1,4 @@
-import googleIcon from '../assets/icons/google.svg';
+import GoogleSignInButton from './GoogleSignInButton';
 import logoIcon from '../assets/icons/logo.svg';
 import messageIcon from '../assets/icons/message.svg';
 import userIcon from '../assets/icons/user.svg';
@@ -9,12 +9,13 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { registerUser } from '../services/authService';
+import { registerUser, loginWithGoogle, type UserProfile } from '../services/authService';
 import './RegisterCard.css';
 import { uk } from '../locales/uk';
 
 type RegisterCardProps = {
   onLoginClick: () => void;
+  onAuthenticated: (user: UserProfile) => void;
   onSetupProfileClick?: () => void;
   onSkipClick?: () => void;
 };
@@ -226,6 +227,7 @@ function StatusBanner({ variant, children }: StatusBannerProps) {
 
 export default function RegisterCard({
   onLoginClick,
+  onAuthenticated,
   onSetupProfileClick,
   onSkipClick,
 }: RegisterCardProps) {
@@ -303,9 +305,19 @@ export default function RegisterCard({
     }
   }
 
-  function handleGoogleClick() {
-    setFieldErrors({});
-    setBanner({ type: 'server-error', message: MESSAGES.googleNotReady });
+  async function handleGoogleClick(credential: string) {
+    if (loading) return;
+    if (!user.agreement) {
+      setBanner({ type: 'server-error', message: MESSAGES.agreementRequired });
+      return;
+    }
+    try {
+      setLoading(true);
+      setBanner(null);
+      onAuthenticated(await loginWithGoogle(credential));
+    } catch (err) {
+      setBanner({ type: 'server-error', message: err instanceof Error ? err.message : MESSAGES.genericError });
+    } finally { setLoading(false); }
   }
 
   if (registered) {
@@ -502,15 +514,7 @@ export default function RegisterCard({
       <div className="register-divider">{uk.auth.or}</div>
 
       <div>
-        <button
-          type="button"
-          className="register-google"
-          onClick={handleGoogleClick}
-          disabled={loading}
-        >
-          <img src={googleIcon} alt="" />
-          <span>{uk.auth.continueWithGoogle}</span>
-        </button>
+        <GoogleSignInButton disabled={loading} onCredential={handleGoogleClick} />
 
         <p className="register-footer">
           {uk.auth.alreadyAccount}

@@ -452,7 +452,7 @@ interface ApiCosmosConstellation {
 }
 
 interface ApiCosmos {
-  categories?: { categoryId: number; code: string; name: string; constellations?: ApiCosmosConstellation[] }[];
+  categories?: { categoryId: number; code: string; name: string; points?: number; constellations?: ApiCosmosConstellation[] }[];
 }
 
 function sphereFromCategory(id: number | undefined, cats: ApiCategory[]): string | null {
@@ -477,7 +477,7 @@ function toTargets(items: ApiItem[], kind: TargetKind, cats: ApiCategory[]): Tar
   return items.filter((i) => i.title && isOpen(i)).map((i) => toTarget(i, kind, cats));
 }
 
-function apiProgress(cosmos: ApiCosmos, sphere: string, extra: number): ConstellationProgress | null {
+function apiProgress(cosmos: ApiCosmos, sphere: string): ConstellationProgress | null {
   const cat = cosmos.categories?.find((c) => sphereOf(String(c.code).toLowerCase()) === sphere || sphereOf(c.name) === sphere);
   const list = cat?.constellations ?? [];
   const cur = list.find((c) => !/complet/i.test(String(c.status ?? ''))) ?? list[list.length - 1];
@@ -485,8 +485,8 @@ function apiProgress(cosmos: ApiCosmos, sphere: string, extra: number): Constell
   const starCount = cur.starCount || STARS_PER_CONSTELLATION;
   const per = cur.requiredPoints && starCount ? cur.requiredPoints / starCount : POINTS_PER_STAR;
   const max = cur.requiredPoints || starCount * per;
-  const value = Math.min((cur.progressValue ?? 0) + extra, max);
-  const lit = extra > 0 || cur.unlockedStars === undefined ? Math.floor(value / per) : cur.unlockedStars;
+  const value = Math.min(cat?.points ?? ((cur.progressValue ?? 0) * max / 100), max);
+  const lit = cur.unlockedStars ?? Math.floor(value / per);
   return {
     categoryId: sphere,
     progress: value,
@@ -512,7 +512,7 @@ function localProgress(sphere: string): ConstellationProgress {
 async function loadProgress(sphere: string): Promise<ConstellationProgress> {
   try {
     const cosmos = await authenticatedRequest<ApiCosmos>('/api/cosmos');
-    return apiProgress(cosmos, sphere, getLocalFocusPoints(sphere)) ?? localProgress(sphere);
+    return apiProgress(cosmos, sphere) ?? localProgress(sphere);
   } catch {
     return localProgress(sphere);
   }

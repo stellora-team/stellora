@@ -275,7 +275,7 @@ function App() {
           </p>
         </div>
 
-        <RegisterCard onLoginClick={() => setPage('login')} />
+        <RegisterCard onLoginClick={() => setPage('login')} onAuthenticated={(profile) => { setUser(profile); setPage('home'); }} />
       </div>
     </main>
   );

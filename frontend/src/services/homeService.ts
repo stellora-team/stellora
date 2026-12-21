@@ -82,10 +82,11 @@ function normalizeCategoryKey(value: string): string {
 }
 
 const UI_CATEGORY_ALIASES: Record<string, string[]> = {
-  навчання: ['навчання', 'study'],
+  навчання: ['навчання', 'study', 'learning'],
   робота: ['робота', 'work'],
   'командна робота': ['робота', 'work'],
-  саморозвиток: ['саморозвиток', 'growth'],
+  саморозвиток: ['саморозвиток', 'growth', 'self-development'],
+  стосунки: ['стосунки', 'relations', 'relationships'],
   здоровя: ['здоровя', 'health'],
   особисте: ['гармонія', 'harmony', 'особисте'],
   гармонія: ['гармонія', 'harmony', 'особисте'],
@@ -98,10 +99,15 @@ const UI_CATEGORY_ALIASES: Record<string, string[]> = {
 const SERVER_TO_UI_CATEGORY: Record<string, string> = {
   навчання: uk.categories.study,
   study: uk.categories.study,
+  learning: uk.categories.study,
   робота: uk.categories.work,
   work: uk.categories.work,
   саморозвиток: uk.categories.growth,
   growth: uk.categories.growth,
+  'self-development': uk.categories.growth,
+  стосунки: uk.categories.relations,
+  relations: uk.categories.relations,
+  relationships: uk.categories.relations,
   здоровя: uk.categories.health,
   health: uk.categories.health,
   гармонія: uk.categories.harmony,

@@ -319,3 +319,26 @@ export async function logoutUser(): Promise<void> {
     clearStoredSession();
   }
 }
+
+export async function loginWithGoogle(idToken: string, rememberMe = true): Promise<UserProfile> {
+  const session = await request<LoginResponse>('/api/auth/google', {
+    method: 'POST', body: JSON.stringify({ idToken }),
+  });
+  saveSession(session, rememberMe);
+  const user = await getCurrentUser();
+  if (!user) throw new Error('Не вдалося завантажити профіль.');
+  return user;
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  await request('/api/auth/forgot-password', {
+    method: 'POST', body: JSON.stringify({ email }),
+  });
+}
+
+export async function resetPassword(email: string, token: string, newPassword: string): Promise<void> {
+  await request('/api/auth/reset-password', {
+    method: 'POST', body: JSON.stringify({ email, token, newPassword }),
+  });
+  clearStoredSession();
+}

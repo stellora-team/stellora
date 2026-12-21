@@ -3,10 +3,13 @@ import {
   ApiError,
   getCurrentUser,
   loginUser,
+  loginWithGoogle,
+  requestPasswordReset,
+  resetPassword,
   type UserProfile,
 } from '../services/authService';
 import './LoginCard.css';
-import googleIcon from '../assets/icons/google.svg';
+import GoogleSignInButton from './GoogleSignInButton';
 import logoIcon from '../assets/icons/logo.svg';
 import { uk } from '../locales/uk';
 
@@ -108,6 +111,9 @@ export default function LoginCard({
   const [view, setView] = useState<AuthView>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [recoveryToken, setRecoveryToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -221,6 +227,9 @@ export default function LoginCard({
 
     setErrors({});
     setMessage('');
+    setCodeSent(false);
+    setRecoveryToken('');
+    setNewPassword('');
     setView('recovery');
   }
 
@@ -230,9 +239,38 @@ export default function LoginCard({
     setMessage('');
   }
 
-  function handleGoogleLogin() {
+  async function handleGoogleLogin(credential: string) {
     if (loading || isOffline) return;
-    setMessage(uk.auth.googleNotReady);
+    try {
+      setLoading(true);
+      setMessage('');
+      onAuthenticated(await loginWithGoogle(credential, rememberMe));
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Не вдалося увійти через Google.');
+    } finally { setLoading(false); }
+  }
+
+  async function handleRecovery(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (loading) return;
+    setLoading(true);
+    setMessage('');
+    try {
+      if (!codeSent) {
+        await requestPasswordReset(email.trim());
+        setCodeSent(true);
+        setMessage('Якщо акаунт існує, код надійде на вашу пошту.');
+      } else {
+        await resetPassword(email.trim(), recoveryToken.trim(), newPassword);
+        setPassword('');
+        setNewPassword('');
+        setRecoveryToken('');
+        setView('login');
+        setMessage('Пароль змінено. Увійдіть з новим паролем.');
+      }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Не вдалося відновити пароль.');
+    } finally { setLoading(false); }
   }
 
   return (
@@ -471,15 +509,7 @@ export default function LoginCard({
               >
                 <span className="other-login-divider">{uk.auth.or}</span>
 
-                <button
-                  className="google-login"
-                  type="button"
-                  onClick={handleGoogleLogin}
-                  disabled={loading || isOffline}
-                >
-                  <img src={googleIcon} alt="" />
-                  <span>{uk.auth.continueWithGoogle}</span>
-                </button>
+                <GoogleSignInButton disabled={loading || isOffline} onCredential={handleGoogleLogin} />
 
                 <p className="register-hint">
                   {uk.auth.noAccount}
@@ -506,10 +536,31 @@ export default function LoginCard({
               </h2>
 
               <p className="recovery-description">
-                {uk.auth.recoveryUnavailable}
+                Введіть email, щоб отримати код відновлення пароля.
               </p>
 
+              <form className="recovery-form" onSubmit={handleRecovery}>
+                <label className="recovery-label">Email
+                  <input className="recovery-input" type="email" autoComplete="email" value={email}
+                    onChange={e => setEmail(e.target.value)} disabled={loading || codeSent} required />
+                </label>
+                {codeSent && <>
+                  <label className="recovery-label">Код з листа
+                    <input className="recovery-input" value={recoveryToken} onChange={e => setRecoveryToken(e.target.value)}
+                      autoComplete="one-time-code" minLength={64} maxLength={64} required disabled={loading} />
+                  </label>
+                  <label className="recovery-label">Новий пароль
+                    <input className="recovery-input" type="password" autoComplete="new-password" value={newPassword}
+                      onChange={e => setNewPassword(e.target.value)} minLength={12} maxLength={128} required disabled={loading} />
+                  </label>
+                </>}
+                <button className="login-submit recovery-submit" type="submit" disabled={loading}>
+                  {codeSent ? 'Змінити пароль' : 'Надіслати код'}
+                </button>
+                {message && <p role="status">{message}</p>}
+              </form>
               <button
+                disabled={loading}
                 className="login-submit recovery-submit"
                 type="button"
                 onClick={returnToLogin}
