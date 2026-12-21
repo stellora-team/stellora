@@ -1079,10 +1079,6 @@ export default function HomePage({
   return (
     <div className="home-page">
       <header className="home-header">
-        <a className="home-brand" href="#home" aria-label="Stellora">
-          Stellora
-        </a>
-        <img className="home-brand-star" src={logoIcon} alt="" />
         {onLogout && (
           <button
             type="button"
@@ -1092,6 +1088,10 @@ export default function HomePage({
             {uk.actions.logout}
           </button>
         )}
+        <a className="home-brand" href="#home" aria-label="Stellora">
+          Stellora
+        </a>
+        <img className="home-brand-star" src={logoIcon} alt="" />
       </header>
 
       <div className="home-body">

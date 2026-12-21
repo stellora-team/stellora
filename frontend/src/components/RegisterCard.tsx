@@ -9,7 +9,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react';
-import { registerUser } from '../services/authService';
+import { loginWithGoogle, registerUser } from '../services/authService';
 import './RegisterCard.css';
 import { uk } from '../locales/uk';
 
@@ -303,9 +303,77 @@ export default function RegisterCard({
     }
   }
 
-  function handleGoogleClick() {
-    setFieldErrors({});
-    setBanner({ type: 'server-error', message: MESSAGES.googleNotReady });
+  async function handleGoogleClick() {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+    if (!clientId) {
+      setFieldErrors({});
+      setBanner({ type: 'server-error', message: uk.auth.googleNotConfigured });
+      return;
+    }
+    const googleClientId = clientId;
+
+    try {
+      setLoading(true);
+      await new Promise<void>((resolve, reject) => {
+        const google = (
+          window as typeof window & {
+            google?: {
+              accounts: {
+                id: {
+                  initialize: (options: {
+                    client_id: string;
+                    callback: (response: { credential?: string }) => void;
+                  }) => void;
+                  prompt: () => void;
+                };
+              };
+            };
+          }
+        ).google;
+        if (!google) {
+          const script = document.createElement('script');
+          script.src = 'https://accounts.google.com/gsi/client';
+          script.async = true;
+          script.defer = true;
+          script.onload = () => startGoogle(
+            (window as typeof window & { google?: typeof google }).google,
+          );
+          script.onerror = () => reject(new Error(uk.auth.googleLoginFailed));
+          document.head.appendChild(script);
+        } else {
+          startGoogle(google);
+        }
+
+        function startGoogle(googleInstance: typeof google) {
+          if (!googleInstance) {
+            reject(new Error(uk.auth.googleLoginFailed));
+            return;
+          }
+          googleInstance.accounts.id.initialize({
+            client_id: googleClientId,
+            callback: async (credentialResponse) => {
+              try {
+                if (!credentialResponse.credential) throw new Error(uk.auth.googleLoginFailed);
+                await loginWithGoogle(credentialResponse.credential, true);
+                resolve();
+              } catch (error) {
+                reject(error);
+              }
+            },
+          });
+          googleInstance.accounts.id.prompt();
+        }
+      });
+      (onSetupProfileClick ?? onLoginClick)();
+    } catch (err) {
+      setFieldErrors({});
+      setBanner({
+        type: 'server-error',
+        message: err instanceof Error ? err.message : uk.auth.googleLoginFailed,
+      });
+    } finally {
+      setLoading(false);
+    }
   }
 
   if (registered) {

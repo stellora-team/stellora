@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import './NotificationCenter.css';
+import { rollHabitReminders } from '../services/reminderService';
 import {
   KIND_LABEL,
   KIND_PAGE,
@@ -27,6 +28,7 @@ import {
 
 interface NotificationCenterProps {
   onOpen?: (page: NotificationPage) => void;
+  bell?: boolean;
 }
 
 interface Toast {
@@ -134,7 +136,7 @@ function KindBadge({ kind }: { kind: NotificationKind }) {
   );
 }
 
-export default function NotificationCenter({ onOpen }: NotificationCenterProps) {
+export default function NotificationCenter({ onOpen, bell = true }: NotificationCenterProps) {
   const [items, setItems] = useState<AppNotification[]>([]);
   const [permission, setPermission] = useState<PermissionState>(() => permissionState());
   const [open, setOpen] = useState(false);
@@ -214,6 +216,12 @@ export default function NotificationCenter({ onOpen }: NotificationCenterProps) 
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [poll]);
+
+  useEffect(() => {
+    void rollHabitReminders();
+    const timer = window.setInterval(() => void rollHabitReminders(), 5 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => watchPermission(() => setPermission(permissionState())), []);
 
@@ -328,6 +336,7 @@ export default function NotificationCenter({ onOpen }: NotificationCenterProps) 
 
   return (
     <>
+      {bell && (
       <div className="notif-wrap" ref={rootRef}>
         <button
           type="button"
@@ -417,6 +426,7 @@ export default function NotificationCenter({ onOpen }: NotificationCenterProps) 
           </div>
         )}
       </div>
+      )}
 
       <div className="notif-toasts" aria-live="polite">
         {toasts.map((toast, index) => {

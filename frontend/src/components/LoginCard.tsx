@@ -1,8 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   ApiError,
+  forgotPassword,
   getCurrentUser,
+  loginWithGoogle,
   loginUser,
+  resetPassword,
   type UserProfile,
 } from '../services/authService';
 import './LoginCard.css';
@@ -100,6 +103,41 @@ function RefreshIcon() {
   );
 }
 
+type GoogleIdentity = {
+  accounts: {
+    id: {
+      initialize: (options: {
+        client_id: string;
+        callback: (response: { credential?: string }) => void;
+      }) => void;
+      prompt: () => void;
+    };
+  };
+};
+
+function loadGoogleIdentity(): Promise<GoogleIdentity> {
+  return new Promise((resolve, reject) => {
+    const existing = (
+      window as typeof window & { google?: GoogleIdentity }
+    ).google;
+    if (existing) {
+      resolve(existing);
+      return;
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.onload = () =>
+      resolve(
+        (window as typeof window & { google?: GoogleIdentity }).google as GoogleIdentity,
+      );
+    script.onerror = () => reject(new Error(uk.auth.googleLoginFailed));
+    document.head.appendChild(script);
+  });
+}
+
 export default function LoginCard({
   onRegisterClick,
   onAuthenticated,
@@ -114,6 +152,10 @@ export default function LoginCard({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState(initialNotice ?? '');
   const [authError, setAuthError] = useState('');
+  const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [recoveryToken, setRecoveryToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [recoveryRequested, setRecoveryRequested] = useState(false);
   const [isOffline, setIsOffline] = useState(
     typeof navigator !== 'undefined' && !navigator.onLine,
   );
@@ -139,6 +181,18 @@ export default function LoginCard({
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const resetEmail = params.get('email');
+    const resetToken = params.get('token');
+    if (resetEmail && resetToken) {
+      setView('recovery');
+      setRecoveryEmail(resetEmail);
+      setRecoveryToken(resetToken);
+      setRecoveryRequested(true);
+    }
   }, []);
 
   function clearFieldError(field: keyof FieldErrors) {
@@ -221,6 +275,10 @@ export default function LoginCard({
 
     setErrors({});
     setMessage('');
+    setRecoveryEmail(email);
+    setRecoveryToken('');
+    setNewPassword('');
+    setRecoveryRequested(false);
     setView('recovery');
   }
 
@@ -230,9 +288,74 @@ export default function LoginCard({
     setMessage('');
   }
 
-  function handleGoogleLogin() {
+  async function handleGoogleLogin() {
     if (loading || isOffline) return;
-    setMessage(uk.auth.googleNotReady);
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+    if (!clientId) {
+      setMessage(uk.auth.googleNotConfigured);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const google = await loadGoogleIdentity();
+      await new Promise<void>((resolve, reject) => {
+        google.accounts.id.initialize({
+          client_id: clientId,
+          callback: async (credentialResponse: { credential?: string }) => {
+            try {
+              if (!credentialResponse.credential) throw new Error(uk.auth.googleLoginFailed);
+              await loginWithGoogle(credentialResponse.credential, rememberMe);
+              const currentUser = await getCurrentUser();
+              if (!currentUser) throw new Error(uk.auth.profileLoadFailed);
+              onAuthenticated(currentUser);
+              resolve();
+            } catch (error) {
+              reject(error);
+            }
+          },
+        });
+        google.accounts.id.prompt();
+      });
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : uk.auth.googleLoginFailed);
+      setView('error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleForgotPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!recoveryEmail.trim()) return;
+    try {
+      setLoading(true);
+      await forgotPassword(recoveryEmail);
+      setRecoveryRequested(true);
+      setMessage(uk.auth.recoveryRequested);
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : uk.auth.recoveryFailed);
+      setView('error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleResetPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!recoveryToken.trim() || newPassword.length < 12) return;
+    try {
+      setLoading(true);
+      await resetPassword(recoveryEmail, recoveryToken.trim(), newPassword);
+      setPassword('');
+      setMessage(uk.auth.passwordResetSuccess);
+      setView('login');
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : uk.auth.recoveryFailed);
+      setView('error');
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -505,25 +628,74 @@ export default function LoginCard({
                 {uk.auth.forgotPassword}
               </h2>
 
-              <p className="recovery-description">
-                {uk.auth.recoveryUnavailable}
-              </p>
+              {!recoveryRequested ? (
+                <form className="recovery-form" onSubmit={handleForgotPassword}>
+                  <p className="recovery-description">
+                    {uk.auth.recoveryDescription}
+                  </p>
+                  <label className="recovery-label" htmlFor="recovery-email">
+                    {uk.auth.email}
+                  </label>
+                  <input
+                    id="recovery-email"
+                    className="recovery-input login-field"
+                    type="email"
+                    value={recoveryEmail}
+                    onChange={(event) => setRecoveryEmail(event.target.value)}
+                    placeholder={uk.auth.emailPlaceholder}
+                    autoComplete="email"
+                    disabled={loading}
+                  />
+                  <button
+                    className="login-submit recovery-submit"
+                    type="submit"
+                    disabled={loading}
+                  >
+                    {loading ? uk.auth.sendingRecovery : uk.auth.sendRecovery}
+                  </button>
+                </form>
+              ) : (
+                <form className="recovery-form" onSubmit={handleResetPassword}>
+                  <p className="recovery-description">
+                    {uk.auth.recoveryRequested}
+                  </p>
+                  <label className="recovery-label" htmlFor="recovery-token">
+                    {uk.auth.resetToken}
+                  </label>
+                  <input
+                    id="recovery-token"
+                    className="recovery-input login-field"
+                    type="text"
+                    value={recoveryToken}
+                    onChange={(event) => setRecoveryToken(event.target.value)}
+                    autoComplete="off"
+                    disabled={loading}
+                  />
+                  <label className="recovery-label" htmlFor="recovery-password">
+                    {uk.auth.newPassword}
+                  </label>
+                  <input
+                    id="recovery-password"
+                    className="recovery-input login-field"
+                    type="password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    autoComplete="new-password"
+                    disabled={loading}
+                  />
+                  <button
+                    className="login-submit recovery-submit"
+                    type="submit"
+                    disabled={loading || !recoveryToken.trim() || newPassword.length < 12}
+                  >
+                    {loading ? uk.auth.resettingPassword : uk.auth.resetPassword}
+                  </button>
+                </form>
+              )}
 
-              <button
-                className="login-submit recovery-submit"
-                type="button"
-                onClick={returnToLogin}
-              >
+              <button className="back-to-login" type="button" onClick={returnToLogin}>
                 {uk.auth.returnToLogin}
               </button>
-
-              
-              <div className="security-hint">
-                <span>
-                  {uk.auth.rememberPassword}<br />
-                  {uk.auth.goalsWaiting}
-                </span>
-              </div>
             </div>
           )}
         </section>

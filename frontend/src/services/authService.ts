@@ -305,6 +305,47 @@ export async function loginUser(
   };
 }
 
+export async function loginWithGoogle(
+  idToken: string,
+  rememberMe = true,
+): Promise<LoginResult> {
+  const response = await request<LoginResponse>('/api/auth/google', {
+    method: 'POST',
+    body: JSON.stringify({ idToken }),
+  });
+
+  if (!response?.accessToken || !response.tokenType || !response.expiresAtUtc) {
+    throw new Error(uk.auth.invalidLoginResponse);
+  }
+
+  saveSession(response, rememberMe);
+  const user = await request<UserProfile>('/api/users/me', {}, response);
+  return { user: { email: user.email }, token: response.accessToken };
+}
+
+
+export async function forgotPassword(email: string): Promise<void> {
+  await request<void>('/api/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email: email.trim() }),
+  });
+}
+
+export async function resetPassword(
+  email: string,
+  token: string,
+  newPassword: string,
+): Promise<void> {
+  await request<void>('/api/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: email.trim(),
+      token,
+      newPassword,
+    }),
+  });
+}
+
 export async function logoutUser(): Promise<void> {
   try {
     const session = readStoredSession();

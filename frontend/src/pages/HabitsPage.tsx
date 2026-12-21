@@ -9,14 +9,30 @@ import {
 import logoIcon from '../assets/icons/logo.svg';
 import { useNotifications } from '../components/useNotifications';
 import Sidebar, { type SidebarPage } from '../components/Sidebar';
+import ReminderModal, {
+  ReminderRow,
+  type ReminderDraft,
+  type ReminderTarget,
+} from '../components/ReminderModal';
 import {
   createHabit,
   deleteHabit,
   loadHomeData,
   updateHabit,
+  type ApiCategory,
   type ApiHabit,
   type CreateHabitDetails,
 } from '../services/homeService';
+import {
+  clearReminders,
+  findReminder,
+  habitSummary,
+  nextHabitDue,
+  readHabitConfig,
+  saveReminder,
+  writeHabitConfig,
+  type ReminderInfo,
+} from '../services/reminderService';
 import {
   getHabitHistory,
   setHabitCompletedToday,
@@ -58,48 +74,106 @@ function formatFrequency(days: number[]): string {
   return uk.habits.onSchedule;
 }
 
-type HabitFrequency = 'daily' | 'selected-days' | 'interval';
 type HabitModalMode = 'create' | 'edit';
+type ScheduleTab = 'daily' | 'selected';
+type HabitReminderForm = { title: string; categoryId: string; days: boolean[] };
 
-const frequencyOptions: Array<{ value: HabitFrequency; label: string }> = [
-  { value: 'daily', label: uk.habits.everyDay },
-  { value: 'selected-days', label: uk.habits.selectedDays },
-  { value: 'interval', label: uk.habits.interval },
-];
+const WEEKDAY_LABELS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+const ALL_DAYS = [true, true, true, true, true, true, true];
+const SOME_DAYS = [true, false, true, false, true, false, false];
+const DEFAULT_REMINDER: ReminderDraft = { date: '', time: '20:00', enabled: true };
 
-function frequencyFromDays(days: number[]): HabitFrequency {
-  if (days.length === 7) return 'daily';
-  if (days.length === 1) return 'interval';
-  return 'selected-days';
+function daysOf(scheduled: number[]): boolean[] {
+  return Array.from({ length: 7 }, (_, index) => scheduled.includes(index + 1));
 }
 
-function daysForFrequency(frequency: HabitFrequency): number[] {
-  const currentDay = new Date().getDay() || 7;
-  if (frequency === 'daily') return [1, 2, 3, 4, 5, 6, 7];
-  if (frequency === 'selected-days') return [1, 3, 5];
-  return [currentDay];
+function scheduledFrom(days: boolean[]): number[] {
+  return days.flatMap((on, index) => (on ? [index + 1] : []));
+}
+
+async function scheduleHabitReminder(
+  habitId: string,
+  time: string,
+  days: boolean[],
+): Promise<void> {
+  const due = nextHabitDue(time, days);
+  if (due === null) return;
+  try {
+    await saveReminder('habit', habitId, due);
+    writeHabitConfig(habitId, { time, days });
+  } catch {
+    return;
+  }
+}
+
+function ChevronDown() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="m6 9 6 6 6-6" />
+    </svg>
+  );
+}
+
+function CloseGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" focusable="false">
+      <path d="M18 6 6 18M6 6l12 12" />
+    </svg>
+  );
 }
 
 function HabitModal({
   mode,
   habit,
+  categories,
+  defaultCategoryId,
   busy,
+  suspended,
+  reminderVersion,
+  getReminderSummary,
   onClose,
   onSubmit,
   onDelete,
+  onOpenReminder,
 }: {
   mode: HabitModalMode;
   habit: ApiHabit | null;
+  categories: ApiCategory[];
+  defaultCategoryId: string;
   busy: boolean;
+  suspended: boolean;
+  reminderVersion: number;
+  getReminderSummary: (days: boolean[]) => string | null;
   onClose: () => void;
   onSubmit: (details: CreateHabitDetails) => Promise<void>;
   onDelete: () => Promise<void>;
+  onOpenReminder: (form: HabitReminderForm) => void;
 }) {
   const [title, setTitle] = useState(habit?.title ?? '');
-  const [frequency, setFrequency] = useState<HabitFrequency>(
-    habit ? frequencyFromDays(habit.scheduledDays) : 'daily',
+  const [categoryId, setCategoryId] = useState(habit?.categoryId ?? defaultCategoryId);
+  const [days, setDays] = useState<boolean[]>(() =>
+    habit ? daysOf(habit.scheduledDays) : ALL_DAYS,
   );
+  const [tab, setTab] = useState<ScheduleTab>(() =>
+    !habit || habit.scheduledDays.length === 7 ? 'daily' : 'selected',
+  );
+  const [categoryOpen, setCategoryOpen] = useState(false);
   const [formError, setFormError] = useState('');
+
+  const selectedCategory = categories.find((item) => String(item.id) === String(categoryId));
+
+  function chooseTab(next: ScheduleTab) {
+    setTab(next);
+    setFormError('');
+    if (next === 'daily') setDays(ALL_DAYS);
+    else if (days.every(Boolean)) setDays(SOME_DAYS);
+  }
+
+  function toggleDay(index: number) {
+    if (tab === 'daily') return;
+    setFormError('');
+    setDays((current) => current.map((on, position) => (position === index ? !on : on)));
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -108,14 +182,18 @@ function HabitModal({
       setFormError(uk.habits.formNameRequired);
       return;
     }
+    if (!days.some(Boolean)) {
+      setFormError('Обери хоча б один день.');
+      return;
+    }
 
     setFormError('');
     try {
       await onSubmit({
         title: trimmedTitle,
         description: habit?.description ?? '',
-        scheduledDays: daysForFrequency(frequency),
-        ...(habit?.categoryId ? { categoryId: habit.categoryId } : {}),
+        scheduledDays: scheduledFrom(days),
+        ...(categoryId ? { categoryId } : {}),
       });
     } catch (requestError) {
       setFormError(
@@ -136,25 +214,37 @@ function HabitModal({
   }
 
   return (
-    <div className="habit-modal-backdrop" onMouseDown={onClose}>
+    <div
+      className={`habit-modal-backdrop${suspended ? ' is-suspended' : ''}`}
+      onMouseDown={onClose}
+    >
       <div
         className="habit-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="habit-modal-title"
-        onMouseDown={(event) => event.stopPropagation()}
+        onMouseDown={(event) => {
+          event.stopPropagation();
+          if (!(event.target instanceof Element)) return;
+          if (!event.target.closest('.habit-category')) setCategoryOpen(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return;
+          if (categoryOpen) setCategoryOpen(false);
+          else if (!busy) onClose();
+        }}
       >
         <div className="habit-modal-heading">
           <h2 id="habit-modal-title">
-            {mode === 'create' ? uk.habits.createHabit : uk.habits.editHabit}
+            {mode === 'create' ? 'Нова звичка' : uk.habits.editHabit}
           </h2>
           <button type="button" className="habit-modal-close" onClick={onClose} aria-label={uk.actions.close}>
-            ×
+            <CloseGlyph />
           </button>
         </div>
-        <form className="habit-modal-form" onSubmit={(event) => void submit(event)}>
-          <label>
-            <span>{uk.habits.habitName}</span>
+        <form className="habit-modal-form" onSubmit={(event) => void submit(event)} noValidate>
+          <label className="habit-field">
+            <span className="habit-modal-label">Назва звички</span>
             <input
               autoFocus
               value={title}
@@ -166,26 +256,96 @@ function HabitModal({
               }}
             />
           </label>
-          <fieldset className="habit-frequency">
-            <legend>{uk.habits.regularity}</legend>
-            <div className="habit-frequency-options">
-              {frequencyOptions.map((option) => (
+
+          <div className={`habit-field habit-category${categoryOpen ? ' is-open' : ''}`}>
+            <span className="habit-modal-label" id="habit-category-label">Категорія</span>
+            <button
+              type="button"
+              className="habit-select-trigger"
+              aria-haspopup="listbox"
+              aria-expanded={categoryOpen}
+              aria-labelledby="habit-category-label"
+              disabled={busy}
+              onClick={() => setCategoryOpen((open) => !open)}
+            >
+              <i className="habit-dot" />
+              <span>{selectedCategory?.name ?? 'Оберіть категорію'}</span>
+              <ChevronDown />
+            </button>
+            {categoryOpen && (
+              <div className="habit-select-options" role="listbox" aria-labelledby="habit-category-label">
+                {categories.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="option"
+                    aria-selected={String(option.id) === String(categoryId)}
+                    className={String(option.id) === String(categoryId) ? 'is-selected' : ''}
+                    onClick={() => {
+                      setCategoryId(String(option.id));
+                      setCategoryOpen(false);
+                    }}
+                  >
+                    <i className="habit-dot" />
+                    <span>{option.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="habit-field">
+            <span className="habit-modal-label">Розклад</span>
+            <div className="habit-schedule-tabs" role="tablist" aria-label="Розклад">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'daily'}
+                className={tab === 'daily' ? 'is-selected' : ''}
+                onClick={() => chooseTab('daily')}
+              >
+                Щодня
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'selected'}
+                className={tab === 'selected' ? 'is-selected' : ''}
+                onClick={() => chooseTab('selected')}
+              >
+                Дні тижня
+              </button>
+            </div>
+            <div className="habit-day-chips">
+              {WEEKDAY_LABELS.map((label, index) => (
                 <button
-                  key={option.value}
+                  key={label}
                   type="button"
-                  className={frequency === option.value ? 'is-selected' : ''}
-                  onClick={() => setFrequency(option.value)}
+                  aria-pressed={days[index]}
+                  className={days[index] ? 'is-selected' : ''}
+                  disabled={tab === 'daily'}
+                  onClick={() => toggleDay(index)}
                 >
-                  {option.label}
+                  {label}
                 </button>
               ))}
             </div>
-          </fieldset>
+          </div>
+
+          <ReminderRow
+            kind="habit"
+            entityId={habit ? habit.id : null}
+            version={reminderVersion}
+            summary={getReminderSummary(days)}
+            disabled={busy}
+            onOpen={() => onOpenReminder({ title, categoryId: String(categoryId ?? ''), days })}
+          />
+
           {formError && <p className="habit-modal-error" role="alert">{formError}</p>}
           <div className={`habit-modal-actions${mode === 'edit' ? ' is-editing' : ''}`}>
             {mode === 'edit' && (
               <button type="button" className="habit-modal-delete" onClick={() => void remove()} disabled={busy}>
-                ▤ {uk.actions.delete}
+                {uk.actions.delete}
               </button>
             )}
             <button type="button" className="habit-modal-cancel" onClick={onClose} disabled={busy}>
@@ -224,6 +384,14 @@ export default function HabitsPage({
   const [editingHabit, setEditingHabit] = useState<ApiHabit | null>(null);
   const [modalBusy, setModalBusy] = useState(false);
   const [defaultCategoryId, setDefaultCategoryId] = useState('');
+  const [categories, setCategories] = useState<ApiCategory[]>([]);
+  const [reminderState, setReminderState] = useState<{
+    target: ReminderTarget;
+    existing: ReminderInfo | null;
+    draft: ReminderDraft | null;
+  } | null>(null);
+  const [reminderVersion, setReminderVersion] = useState(0);
+  const [habitDraft, setHabitDraft] = useState<ReminderDraft | null>(null);
 
   const loadHabits = useCallback(async () => {
     setLoading(true);
@@ -232,6 +400,7 @@ export default function HabitsPage({
       const data = await loadHomeData();
       setHabits(data.habits);
       setLoadFailed(false);
+      setCategories(data.categories);
       setDefaultCategoryId((current) => current || data.categories[0]?.id || '');
       setTodayCompletedIds(
         new Set(
@@ -329,12 +498,56 @@ export default function HabitsPage({
     if (modalBusy) return;
     setModalMode(null);
     setEditingHabit(null);
+    setHabitDraft(null);
+    setReminderState(null);
   }
 
   function openCreateHabitModal() {
     onAddHabit?.();
     setEditingHabit(null);
+    setHabitDraft(DEFAULT_REMINDER);
     setModalMode('create');
+  }
+
+  function getReminderSummary(days: boolean[]): string | null {
+    if (!days.some(Boolean)) return null;
+    if (modalMode === 'edit' && editingHabit) {
+      const config = readHabitConfig(editingHabit.id);
+      return config ? habitSummary(config.time, days) : null;
+    }
+    return habitDraft && habitDraft.enabled && habitDraft.time
+      ? habitSummary(habitDraft.time, days)
+      : null;
+  }
+
+  async function openHabitReminder(form: HabitReminderForm) {
+    const habitId = modalMode === 'edit' && editingHabit ? editingHabit.id : null;
+    const category = categories.find((item) => String(item.id) === form.categoryId);
+    let existing: ReminderInfo | null = null;
+    let draft: ReminderDraft | null = habitDraft;
+    if (habitId) {
+      const config = readHabitConfig(habitId);
+      draft = config ? { date: '', time: config.time, enabled: true } : null;
+      if (config) {
+        try {
+          existing = await findReminder('habit', habitId);
+        } catch {
+          existing = null;
+        }
+      }
+    }
+    setReminderState({
+      existing,
+      draft,
+      target: {
+        kind: 'habit',
+        entityId: habitId,
+        title: form.title.trim() || 'Нова звичка',
+        meta: `Звичка · ${category?.name ?? 'Без категорії'}`,
+        backLabel: habitId ? uk.habits.editHabit : 'Нова звичка',
+        days: form.days,
+      },
+    });
   }
 
   function openEditHabitModal(habit: ApiHabit) {
@@ -355,10 +568,18 @@ export default function HabitsPage({
       const savedHabit = modalMode === 'edit' && editingHabit
         ? await updateHabit(editingHabit.id, payload)
         : await createHabit(payload);
+      const savedDays = daysOf(payload.scheduledDays);
+      if (modalMode === 'edit' && editingHabit) {
+        const config = readHabitConfig(savedHabit.id);
+        if (config) await scheduleHabitReminder(savedHabit.id, config.time, savedDays);
+      } else if (habitDraft && habitDraft.enabled && habitDraft.time) {
+        await scheduleHabitReminder(savedHabit.id, habitDraft.time, savedDays);
+      }
       await loadHabits();
       setSelectedId(savedHabit.id);
       setModalMode(null);
       setEditingHabit(null);
+      setHabitDraft(null);
     } catch (requestError) {
       notifyError(requestError instanceof Error ? requestError.message : uk.habits.saveError);
       throw requestError;
@@ -373,6 +594,7 @@ export default function HabitsPage({
     setModalBusy(true);
     try {
       await deleteHabit(editingHabit.id);
+      void clearReminders('habit', editingHabit.id);
       setSelectedId('');
       setHistory([]);
       await loadHabits();
@@ -504,10 +726,30 @@ export default function HabitsPage({
           key={`${modalMode}-${editingHabit?.id ?? 'new'}`}
           mode={modalMode}
           habit={editingHabit}
+          categories={categories}
+          defaultCategoryId={defaultCategoryId}
           busy={modalBusy}
+          suspended={reminderState !== null}
+          reminderVersion={reminderVersion}
+          getReminderSummary={getReminderSummary}
           onClose={closeHabitModal}
           onSubmit={saveHabit}
           onDelete={removeHabit}
+          onOpenReminder={(form) => void openHabitReminder(form)}
+        />
+      )}
+      {reminderState && (
+        <ReminderModal
+          key={`habit-${reminderState.target.entityId ?? 'new'}`}
+          target={reminderState.target}
+          existing={reminderState.existing}
+          draft={reminderState.draft}
+          onDraft={setHabitDraft}
+          onClose={() => setReminderState(null)}
+          onSaved={() => {
+            setReminderVersion((current) => current + 1);
+            setReminderState(null);
+          }}
         />
       )}
       </div>

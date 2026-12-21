@@ -1,0 +1,37 @@
+.global-topbar {
+  position: fixed;
+  z-index: 15;
+  top: 23px;
+  right: 2.36%;
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.global-topbar .notif-dropdown {
+  right: -61px;
+}
+
+.global-topbar-profile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  color: #e9e5f7;
+  background: #1a1238;
+  border: 1.4px solid #5b3fb0;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.global-topbar-profile:hover {
+  border-color: #a87ef2;
+}
+
+.global-topbar-profile svg {
+  width: 20px;
+  height: 20px;
+}

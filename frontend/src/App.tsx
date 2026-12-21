@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import LoginCard from './components/LoginCard';
 import RegisterCard from './components/RegisterCard';
 import HomePage from './pages/HomePage';
@@ -9,6 +9,7 @@ import DiaryPage from './pages/DiaryPage';
 import HabitsPage from './pages/HabitsPage';
 import FocusPage from './pages/FocusPage';
 import SpacePage from './pages/SpacePage';
+import GlobalTopBar from './components/GlobalTopBar';
 import {
   getCurrentUser,
   logoutUser,
@@ -142,6 +143,18 @@ function App() {
     }
   }
 
+  function withBar(screen: ReactNode) {
+    return (
+      <>
+        {screen}
+        <GlobalTopBar
+          hideProfile={page === 'profile'}
+          onNavigate={handlePageNavigate}
+        />
+      </>
+    );
+  }
+
   if (checkingSession) {
     return (
       <main className="app-loading" role="status">
@@ -151,7 +164,7 @@ function App() {
   }
 
   if (page === 'home' && user) {
-    return (
+    return withBar(
       <HomePage
         userName={user.displayName}
         userId={user.id}
@@ -162,7 +175,7 @@ function App() {
   }
 
   if (page === 'goals' && user) {
-    return (
+    return withBar(
       <GoalsPage
         onNavigate={handlePageNavigate}
       />
@@ -170,7 +183,7 @@ function App() {
   }
 
   if (page === 'planner' && user) {
-    return (
+    return withBar(
       <PlannerPage
         userId={user.id}
         onNavigate={handlePageNavigate}
@@ -179,7 +192,7 @@ function App() {
   }
 
   if (page === 'profile' && user) {
-    return (
+    return withBar(
       <ProfilePage
         userName={user.displayName}
         onNavigate={handlePageNavigate}
@@ -188,7 +201,7 @@ function App() {
   }
 
   if (page === 'statistics' && user) {
-    return (
+    return withBar(
       <StatisticsPage
         userName={user.displayName}
         userId={user.id}
@@ -198,7 +211,7 @@ function App() {
   }
 
   if (page === 'habits' && user) {
-    return (
+    return withBar(
       <HabitsPage
         userName={user.displayName}
         userId={user.id}
@@ -209,7 +222,7 @@ function App() {
   }
 
   if (page === 'diary' && user) {
-    return (
+    return withBar(
       <DiaryPage
         onUnauthorized={() => void handleLogout()}
         onNavigate={handlePageNavigate}
@@ -222,7 +235,7 @@ function App() {
   }
 
   if (page === 'space' && user) {
-    return <SpacePage onNavigate={handlePageNavigate} />;
+    return withBar(<SpacePage onNavigate={handlePageNavigate} />);
   }
 
   if (page === 'login') {
