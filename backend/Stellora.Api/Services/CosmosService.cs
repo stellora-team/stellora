@@ -10,7 +10,7 @@ namespace Stellora.Api.Services;
 
 public sealed class CosmosService
 {
-    private const int PointsPerStar = 10;
+    private const int PointsPerStar = 5;
 
     private readonly AppDbContext _dbContext;
 

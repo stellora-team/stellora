@@ -12,6 +12,10 @@ public sealed class User
 
     public required string PasswordHash { get; set; }
 
+    public string? GoogleSubject { get; set; }
+    public string? PasswordResetHash { get; set; }
+    public DateTime? PasswordResetExpiresAtUtc { get; set; }
+
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     
     public string TimeZone { get; set; } = "UTC";

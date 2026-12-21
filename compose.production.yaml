@@ -8,6 +8,12 @@ x-api-environment: &api-environment
   Jwt__Audience: "Stellora.Clients"
   Jwt__LifetimeMinutes: "60"
   Cors__AllowedOrigins__0: "${FRONTEND_ORIGIN:-http://localhost:5173}"
+  Google__ClientId: "${GOOGLE_CLIENT_ID:-}"
+  Smtp__Host: "${SMTP_HOST:-}"
+  Smtp__Port: "${SMTP_PORT:-587}"
+  Smtp__From: "${SMTP_FROM:-}"
+  Smtp__Username: "${SMTP_USERNAME:-}"
+  Smtp__Password: "${SMTP_PASSWORD:-}"
 
 services:
   db:

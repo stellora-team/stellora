@@ -88,6 +88,9 @@ builder.Services.AddCors(options =>
 builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddStelloraAuthentication(builder.Configuration);
 builder.Services.AddSingleton<DummyPasswordVerifier>();
+builder.Services.AddSingleton<GoogleIdentityVerifier>();
+builder.Services.AddSingleton<PasswordResetService>();
+builder.Services.AddHostedService<PasswordResetService>(services => services.GetRequiredService<PasswordResetService>());
 
 builder.Services.AddRateLimiter(options =>
 {

@@ -67,19 +67,30 @@ public sealed class UsersController : ControllerBase
             return Unauthorized();
         }
 
-        var user = await _dbContext.Users.SingleOrDefaultAsync(
-            candidate => candidate.Id == userId,
-            cancellationToken);
+        await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var users = await _dbContext.Users.FromSqlInterpolated(
+            $"""SELECT * FROM users WHERE "Id" = {userId} FOR UPDATE""").ToListAsync(cancellationToken);
+        var user = users.SingleOrDefault();
 
         if (user is null)
         {
             return Unauthorized();
         }
 
+        if (!Guid.TryParse(User.FindFirst("sid")?.Value, out var sessionId) ||
+            !await _dbContext.UserSessions.AnyAsync(session =>
+                session.Id == sessionId && session.UserId == userId &&
+                session.RevokedAtUtc == null && session.ExpiresAtUtc > DateTime.UtcNow, cancellationToken))
+            return Unauthorized();
+
         var normalizedEmail = request.Email.ToUpperInvariant();
 
         if (normalizedEmail != user.NormalizedEmail)
         {
+            if (user.GoogleSubject != null)
+                return Problem(statusCode: 400, title: "Google account email cannot be changed here.");
+            user.PasswordResetHash = null;
+            user.PasswordResetExpiresAtUtc = null;
             var emailExists = await _dbContext.Users.AnyAsync(
                 candidate =>
                     candidate.Id != userId &&
@@ -111,6 +122,7 @@ public sealed class UsersController : ControllerBase
             return EmailUnavailable();
         }
 
+        await transaction.CommitAsync(cancellationToken);
         return Ok(new UserProfileResponse(
             user.Id,
             user.Email,
@@ -192,6 +204,8 @@ public async Task<IActionResult> ChangePassword(
         user,
         request.NewPassword);
 
+    user.PasswordResetHash = null;
+    user.PasswordResetExpiresAtUtc = null;
     await _dbContext.SaveChangesAsync(cancellationToken);
 
     var revokedAtUtc = DateTime.UtcNow;
